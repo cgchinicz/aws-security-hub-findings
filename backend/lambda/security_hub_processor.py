@@ -1,0 +1,421 @@
+"""
+Security Hub data processing and formatting module.
+Handles transformation of Security Hub findings for frontend consumption.
+"""
+
+import json
+import logging
+import boto3
+from datetime import datetime
+from typing import Dict, List, Any, Optional
+from botocore.exceptions import ClientError
+
+logger = logging.getLogger(__name__)
+
+class SecurityHubProcessor:
+    """Processes and formats Security Hub findings data."""
+    
+    def __init__(self):
+        """Initialize the processor."""
+        self.severity_mapping = {
+            'INFORMATIONAL': 0,
+            'LOW': 1,
+            'MEDIUM': 2,
+            'HIGH': 3,
+            'CRITICAL': 4
+        }
+        self.security_hub = boto3.client('securityhub')
+    
+    def get_findings(self, query_params: Dict[str, str]) -> Dict[str, Any]:
+        """
+        Fetch findings from AWS Security Hub API.
+        
+        Args:
+            query_params: Query parameters for filtering findings
+            
+        Returns:
+            Dictionary containing findings and pagination info
+        """
+        try:
+            # Validate and sanitize query parameters
+            validated_params = self.validate_query_params(query_params)
+            
+            # Build filters for Security Hub API
+            filters = self.build_filters(validated_params)
+            
+            # Prepare API call parameters
+            api_params = {
+                'MaxResults': validated_params.get('maxResults', 100)
+            }
+            
+            # Add filters if any
+            if filters:
+                api_params['Filters'] = filters
+            
+            # Add pagination token if provided
+            if 'nextToken' in validated_params:
+                api_params['NextToken'] = validated_params['nextToken']
+            
+            logger.info(f"Calling Security Hub get_findings with params: {json.dumps(api_params, default=str)}")
+            
+            # Call Security Hub API
+            response = self.security_hub.get_findings(**api_params)
+            
+            logger.info(f"Security Hub API returned {len(response.get('Findings', []))} findings")
+            
+            # Process the findings
+            raw_findings = response.get('Findings', [])
+            processed_findings = self.process_findings(raw_findings)
+            
+            # Build response
+            result = {
+                'findings': processed_findings,
+                'count': len(processed_findings),
+                'totalCount': len(processed_findings)  # Note: Security Hub doesn't provide total count
+            }
+            
+            # Add pagination token if present
+            if 'NextToken' in response:
+                result['nextToken'] = response['NextToken']
+                result['hasMore'] = True
+            else:
+                result['hasMore'] = False
+            
+            return result
+            
+        except ClientError as e:
+            error_code = e.response['Error']['Code']
+            error_message = e.response['Error']['Message']
+            
+            logger.error(f"AWS Security Hub error: {error_code} - {error_message}")
+            
+            # Return error in expected format
+            return {
+                'findings': [],
+                'count': 0,
+                'totalCount': 0,
+                'hasMore': False,
+                'error': f'Security Hub API error: {error_message}'
+            }
+            
+        except Exception as e:
+            logger.error(f"Unexpected error fetching findings: {str(e)}")
+            
+            return {
+                'findings': [],
+                'count': 0,
+                'totalCount': 0,
+                'hasMore': False,
+                'error': f'Internal error: {str(e)}'
+            }
+
+    def process_findings(self, findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Process and format Security Hub findings for frontend consumption.
+        
+        Args:
+            findings: Raw Security Hub findings from AWS API
+            
+        Returns:
+            List of processed findings with consistent structure
+        """
+        processed = []
+        
+        for finding in findings:
+            try:
+                processed_finding = self._process_single_finding(finding)
+                if processed_finding:
+                    processed.append(processed_finding)
+            except Exception as e:
+                logger.warning(f"Error processing finding {finding.get('Id', 'unknown')}: {str(e)}")
+                continue
+        
+        return processed
+    
+    def _process_single_finding(self, finding: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Process a single Security Hub finding."""
+        if not finding:
+            return None
+        
+        return {
+            'Id': self._extract_finding_id(finding),
+            'Title': self._extract_title(finding),
+            'Severity': self._extract_severity(finding),
+            'WorkflowStatus': self._extract_workflow_status(finding),
+            'RecordState': self._extract_record_state(finding),
+            'Region': self._extract_region(finding),
+            'AccountId': self._extract_account_id(finding),
+            'Product': self._extract_product_name(finding),
+            'Resource': self._extract_primary_resource(finding),
+            'ComplianceStatus': self._extract_compliance_status(finding),
+            'UpdatedAt': self._format_timestamp(finding.get('UpdatedAt')),
+            'CreatedAt': self._format_timestamp(finding.get('CreatedAt')),
+            'Description': self._extract_description(finding),
+            'Remediation': self._extract_remediation(finding),
+            'Resources': self._extract_all_resources(finding)
+        }
+    
+    def _extract_finding_id(self, finding: Dict[str, Any]) -> str:
+        """Extract finding ID."""
+        return finding.get('Id', '')
+    
+    def _extract_title(self, finding: Dict[str, Any]) -> str:
+        """Extract finding title."""
+        return finding.get('Title', 'No title available')
+    
+    def _extract_severity(self, finding: Dict[str, Any]) -> Dict[str, Any]:
+        """Extract and normalize severity information."""
+        severity = finding.get('Severity', {})
+        label = severity.get('Label', 'UNKNOWN').upper()
+        
+        return {
+            'Label': label,
+            'Normalized': severity.get('Normalized', self.severity_mapping.get(label, 0)),
+            'Priority': self.severity_mapping.get(label, 0)
+        }
+    
+    def _extract_workflow_status(self, finding: Dict[str, Any]) -> str:
+        """Extract workflow status."""
+        workflow = finding.get('Workflow', {})
+        return workflow.get('Status', 'NEW').upper()
+    
+    def _extract_record_state(self, finding: Dict[str, Any]) -> str:
+        """Extract record state."""
+        return finding.get('RecordState', 'ACTIVE').upper()
+    
+    def _extract_region(self, finding: Dict[str, Any]) -> str:
+        """Extract AWS region."""
+        return finding.get('Region', 'unknown')
+    
+    def _extract_account_id(self, finding: Dict[str, Any]) -> str:
+        """Extract AWS account ID."""
+        return finding.get('AwsAccountId', 'unknown')
+    
+    def _extract_product_name(self, finding: Dict[str, Any]) -> str:
+        """Extract and format product name from finding."""
+        # Try ProductName first
+        product_name = finding.get('ProductName')
+        if product_name:
+            return product_name
+        
+        # Fall back to parsing ProductArn
+        product_arn = finding.get('ProductArn', '')
+        
+        if 'iam-access-analyzer' in product_arn.lower():
+            return 'IAM Access Analyzer'
+        elif 'guardduty' in product_arn.lower():
+            return 'GuardDuty'
+        elif 'inspector' in product_arn.lower():
+            return 'Inspector'
+        elif 'config' in product_arn.lower():
+            return 'Config'
+        elif 'security-hub' in product_arn.lower():
+            return 'Security Hub'
+        elif 'macie' in product_arn.lower():
+            return 'Macie'
+        else:
+            # Extract service name from ARN if possible
+            try:
+                arn_parts = product_arn.split(':')
+                if len(arn_parts) >= 6:
+                    service_part = arn_parts[5].split('/')
+                    if service_part:
+                        return service_part[0].title()
+            except Exception:
+                pass
+            
+            return 'Unknown Service'
+    
+    def _extract_primary_resource(self, finding: Dict[str, Any]) -> str:
+        """Extract primary resource identifier from finding."""
+        resources = finding.get('Resources', [])
+        if resources and len(resources) > 0:
+            primary_resource = resources[0]
+            resource_id = primary_resource.get('Id', '')
+            
+            # Shorten long ARNs for display
+            if len(resource_id) > 60:
+                return f"{resource_id[:30]}...{resource_id[-27:]}"
+            
+            return resource_id
+        
+        return 'No resource specified'
+    
+    def _extract_all_resources(self, finding: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Extract all resources from finding."""
+        resources = finding.get('Resources', [])
+        processed_resources = []
+        
+        for resource in resources:
+            processed_resources.append({
+                'Id': resource.get('Id', ''),
+                'Type': resource.get('Type', ''),
+                'Region': resource.get('Region', ''),
+                'Partition': resource.get('Partition', 'aws'),
+                'Details': resource.get('Details', {})
+            })
+        
+        return processed_resources
+    
+    def _extract_compliance_status(self, finding: Dict[str, Any]) -> str:
+        """Extract compliance status from finding."""
+        compliance = finding.get('Compliance', {})
+        status = compliance.get('Status', 'NOT_AVAILABLE')
+        return status.upper()
+    
+    def _extract_description(self, finding: Dict[str, Any]) -> str:
+        """Extract finding description."""
+        description = finding.get('Description', '')
+        
+        # Truncate very long descriptions
+        if len(description) > 500:
+            return f"{description[:497]}..."
+        
+        return description
+    
+    def _extract_remediation(self, finding: Dict[str, Any]) -> Dict[str, Any]:
+        """Extract remediation information from finding."""
+        remediation = finding.get('Remediation', {})
+        recommendation = remediation.get('Recommendation', {})
+        
+        return {
+            'Text': recommendation.get('Text', ''),
+            'Url': recommendation.get('Url', ''),
+            'Available': bool(recommendation.get('Text') or recommendation.get('Url'))
+        }
+    
+    def _format_timestamp(self, timestamp: Optional[str]) -> str:
+        """Format timestamp for display."""
+        if not timestamp:
+            return ''
+        
+        try:
+            # Handle different timestamp formats
+            if timestamp.endswith('Z'):
+                dt = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            elif '+' in timestamp or timestamp.endswith('00'):
+                dt = datetime.fromisoformat(timestamp)
+            else:
+                # Assume UTC if no timezone info
+                dt = datetime.fromisoformat(timestamp + '+00:00')
+            
+            now = datetime.utcnow().replace(tzinfo=dt.tzinfo)
+            diff = now - dt
+            
+            days = diff.days
+            hours = diff.seconds // 3600
+            
+            if days == 0:
+                if hours == 0:
+                    return 'Less than 1 hour ago'
+                elif hours == 1:
+                    return '1 hour ago'
+                else:
+                    return f'{hours} hours ago'
+            elif days == 1:
+                return '1 day ago'
+            elif days < 30:
+                return f'{days} days ago'
+            elif days < 365:
+                months = days // 30
+                return f'{months} month{"s" if months > 1 else ""} ago'
+            else:
+                years = days // 365
+                return f'{years} year{"s" if years > 1 else ""} ago'
+                
+        except Exception as e:
+            logger.warning(f"Error formatting timestamp {timestamp}: {str(e)}")
+            return timestamp
+    
+    def build_filters(self, query_params: Dict[str, str]) -> Dict[str, Any]:
+        """Build Security Hub API filters from query parameters."""
+        filters = {}
+        
+        # Severity filter
+        if 'severity' in query_params:
+            severity_values = [s.strip().upper() for s in query_params['severity'].split(',')]
+            filters['SeverityLabel'] = [
+                {'Value': s, 'Comparison': 'EQUALS'} for s in severity_values
+            ]
+        
+        # Workflow status filter
+        if 'workflowStatus' in query_params:
+            status_values = [s.strip().upper() for s in query_params['workflowStatus'].split(',')]
+            filters['WorkflowStatus'] = [
+                {'Value': s, 'Comparison': 'EQUALS'} for s in status_values
+            ]
+        
+        # Record state filter
+        if 'recordState' in query_params:
+            state_values = [s.strip().upper() for s in query_params['recordState'].split(',')]
+            filters['RecordState'] = [
+                {'Value': s, 'Comparison': 'EQUALS'} for s in state_values
+            ]
+        
+        # Product filter
+        if 'product' in query_params:
+            product_values = [p.strip() for p in query_params['product'].split(',')]
+            filters['ProductName'] = [
+                {'Value': p, 'Comparison': 'EQUALS'} for p in product_values
+            ]
+        
+        # Region filter
+        if 'region' in query_params:
+            region_values = [r.strip() for r in query_params['region'].split(',')]
+            filters['Region'] = [
+                {'Value': r, 'Comparison': 'EQUALS'} for r in region_values
+            ]
+        
+        # Compliance status filter
+        if 'complianceStatus' in query_params:
+            compliance_values = [c.strip().upper() for c in query_params['complianceStatus'].split(',')]
+            filters['ComplianceStatus'] = [
+                {'Value': c, 'Comparison': 'EQUALS'} for c in compliance_values
+            ]
+        
+        # Date range filter (last N days)
+        if 'lastDays' in query_params:
+            try:
+                days = int(query_params['lastDays'])
+                if days > 0:
+                    from_date = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+                    from_date = from_date.replace(day=from_date.day - days)
+                    
+                    filters['UpdatedAt'] = [{
+                        'DateRange': {
+                            'Value': days,
+                            'Unit': 'DAYS'
+                        }
+                    }]
+            except ValueError:
+                logger.warning(f"Invalid lastDays parameter: {query_params['lastDays']}")
+        
+        return filters
+    
+    def validate_query_params(self, query_params: Dict[str, str]) -> Dict[str, Any]:
+        """Validate and sanitize query parameters."""
+        validated = {}
+        
+        # Validate maxResults
+        max_results = query_params.get('maxResults', '100')
+        try:
+            validated['maxResults'] = min(max(int(max_results), 1), 100)
+        except ValueError:
+            validated['maxResults'] = 100
+        
+        # Validate nextToken
+        next_token = query_params.get('nextToken')
+        if next_token and len(next_token) <= 1000:  # Reasonable token length limit
+            validated['nextToken'] = next_token
+        
+        # Pass through other valid parameters
+        valid_params = [
+            'severity', 'workflowStatus', 'recordState', 
+            'product', 'region', 'complianceStatus', 'lastDays'
+        ]
+        
+        for param in valid_params:
+            if param in query_params:
+                validated[param] = query_params[param]
+        
+        return validated

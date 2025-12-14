@@ -1,0 +1,24 @@
+I want to create a web interface for soc agents to see aws security hub findings without giving them access to aws console.
+The idea is to create an angular page, store it on s3 (standard, not opened to the web), create an Origin Access Identity to serve the page using cloudfront. Cloudfront will use a custom domain (aws.sechub.findings.chinicz.com). The arn for the SSL associated with this domain is arn:aws:acm:us-east-1:641484007123:certificate/4255f88a-5222-4983-b877-c55358ed5e44
+The angular code will first authenticate the user using an existing Cognito user pool:
+
+# —— Cognito & Proxy config ——
+CLIENT_ID        = "4a2vb2k79v0niig5o1vj6vev00"
+COGNITO_DOMAIN   = "https://us-east-14qcl4rqho.auth.us-east-1.amazoncognito.com"
+REDIRECT_URI     = "http://localhost:8000/callback"
+SCOPES           = "openid email phone profile aws.cognito.signin.user.admin"
+TOKEN_ENDPOINT   = f"{COGNITO_DOMAIN}/oauth2/token"
+AUTH_ENDPOINT    = f"{COGNITO_DOMAIN}/login"
+
+Cognito will return id token, access token and refresh token. The angular code must detect that the token has expired when calling the API (see below), which happens every 15 minutes.
+Once the angular code gets the 3 JWT from cognito it will use it to call an api (new, needs to be created) on api gateway that will have the necessary permissions to read  aws security hub findings and will display it on the user browser. The angular code should refresh (call aws security hub findings) the page every one minute.
+Kiro should create everything, including the angular code and a terraform code that will be run manually on a terminal.
+List of resources that the terraform code should create (maybe need to add some more):
+- S3 bucket for storing the terraform state
+- S3 bucket for storing the angular code
+- Origin Access Identity
+- Cloudfront distribution (global) having the s3/oas as an origin and with a custom domain (aws.sechub.findings.chinicz.com), which will be the uri the user will call from the browser
+- Lambda to read, parse and return aws security hub findings back to angular
+- API Manager REST API having the Lambda as target
+- All the minimum required permissions for the above to work
+

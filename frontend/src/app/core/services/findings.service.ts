@@ -1,0 +1,274 @@
+import { Injectable } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, BehaviorSubject, timer, switchMap, catchError, of } from 'rxjs';
+import { environment } from '../../../environments/environment';
+
+export interface SecurityHubFinding {
+  Id: string;
+  Title: string;
+  Severity: {
+    Label: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    Normalized: number;
+    Priority: number;
+  };
+  WorkflowStatus: 'NEW' | 'NOTIFIED' | 'RESOLVED' | 'SUPPRESSED';
+  RecordState: 'ACTIVE' | 'ARCHIVED';
+  Region: string;
+  AccountId: string;
+  Product: string;
+  Resource: string;
+  ComplianceStatus: 'PASSED' | 'WARNING' | 'FAILED' | 'NOT_AVAILABLE';
+  UpdatedAt: string;
+  CreatedAt: string;
+  Description: string;
+  Remediation: {
+    Text: string;
+    Url: string;
+    Available: boolean;
+  };
+  Resources: Array<{
+    Id: string;
+    Type: string;
+    Region: string;
+    Partition: string;
+    Details: any;
+  }>;
+}
+
+export interface FindingsResponse {
+  findings: SecurityHubFinding[];
+  nextToken?: string;
+  totalCount: number;
+  timestamp: string;
+  requestId: string;
+}
+
+export interface FindingsFilter {
+  severity?: string[];
+  workflowStatus?: string[];
+  recordState?: string[];
+  product?: string[];
+  region?: string[];
+  complianceStatus?: string[];
+  maxResults?: number;
+  nextToken?: string;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class FindingsService {
+  private readonly findingsSubject = new BehaviorSubject<SecurityHubFinding[]>([]);
+  private readonly loadingSubject = new BehaviorSubject<boolean>(false);
+  private readonly errorSubject = new BehaviorSubject<string | null>(null);
+  
+  public readonly findings$ = this.findingsSubject.asObservable();
+  public readonly loading$ = this.loadingSubject.asObservable();
+  public readonly error$ = this.errorSubject.asObservable();
+
+  private refreshInterval = 60000; // 60 seconds
+  private autoRefreshEnabled = false;
+
+  constructor(private http: HttpClient) {}
+
+  /**
+   * Get Security Hub findings with optional filters
+   */
+  getFindings(filters: FindingsFilter = {}): Observable<FindingsResponse> {
+    this.loadingSubject.next(true);
+    this.errorSubject.next(null);
+
+    let params = new HttpParams();
+    
+    if (filters.severity?.length) {
+      params = params.set('severity', filters.severity.join(','));
+    }
+    if (filters.workflowStatus?.length) {
+      params = params.set('workflowStatus', filters.workflowStatus.join(','));
+    }
+    if (filters.recordState?.length) {
+      params = params.set('recordState', filters.recordState.join(','));
+    }
+    if (filters.product?.length) {
+      params = params.set('product', filters.product.join(','));
+    }
+    if (filters.region?.length) {
+      params = params.set('region', filters.region.join(','));
+    }
+    if (filters.complianceStatus?.length) {
+      params = params.set('complianceStatus', filters.complianceStatus.join(','));
+    }
+    if (filters.maxResults) {
+      params = params.set('maxResults', filters.maxResults.toString());
+    }
+    if (filters.nextToken) {
+      params = params.set('nextToken', filters.nextToken);
+    }
+
+    return this.http.get<FindingsResponse>(`${environment.apiUrl}/findings`, { params })
+      .pipe(
+        catchError(error => {
+          console.error('Error fetching findings:', error);
+          this.errorSubject.next(this.getErrorMessage(error));
+          this.loadingSubject.next(false);
+          throw error;
+        })
+      );
+  }
+
+  /**
+   * Refresh findings and update the observable
+   */
+  refreshFindings(filters: FindingsFilter = {}): void {
+    this.getFindings(filters).subscribe({
+      next: (response) => {
+        this.findingsSubject.next(response.findings);
+        this.loadingSubject.next(false);
+      },
+      error: (error) => {
+        this.loadingSubject.next(false);
+        console.error('Failed to refresh findings:', error);
+      }
+    });
+  }
+
+  /**
+   * Start automatic refresh of findings
+   */
+  startAutoRefresh(filters: FindingsFilter = {}): void {
+    if (this.autoRefreshEnabled) {
+      return;
+    }
+
+    this.autoRefreshEnabled = true;
+    
+    // Initial load
+    this.refreshFindings(filters);
+
+    // Set up periodic refresh
+    timer(this.refreshInterval, this.refreshInterval)
+      .pipe(
+        switchMap(() => {
+          if (!this.autoRefreshEnabled) {
+            return of(null);
+          }
+          return this.getFindings(filters);
+        })
+      )
+      .subscribe({
+        next: (response) => {
+          if (response) {
+            this.findingsSubject.next(response.findings);
+            this.loadingSubject.next(false);
+          }
+        },
+        error: (error) => {
+          console.error('Auto-refresh failed:', error);
+          this.loadingSubject.next(false);
+        }
+      });
+  }
+
+  /**
+   * Stop automatic refresh
+   */
+  stopAutoRefresh(): void {
+    this.autoRefreshEnabled = false;
+  }
+
+  /**
+   * Get a specific finding by ID
+   */
+  getFindingById(id: string): Observable<SecurityHubFinding | undefined> {
+    return new Observable(observer => {
+      const currentFindings = this.findingsSubject.value;
+      const finding = currentFindings.find(f => f.Id === id);
+      
+      if (finding) {
+        observer.next(finding);
+        observer.complete();
+      } else {
+        // If not found in current findings, fetch all and search
+        this.getFindings({ maxResults: 100 }).subscribe({
+          next: (response) => {
+            const foundFinding = response.findings.find(f => f.Id === id);
+            observer.next(foundFinding);
+            observer.complete();
+          },
+          error: (error) => {
+            observer.error(error);
+          }
+        });
+      }
+    });
+  }
+
+  /**
+   * Get unique values for filter options
+   */
+  getFilterOptions(): Observable<{
+    severities: string[];
+    workflowStatuses: string[];
+    recordStates: string[];
+    products: string[];
+    regions: string[];
+    complianceStatuses: string[];
+  }> {
+    return new Observable(observer => {
+      const findings = this.findingsSubject.value;
+      
+      if (findings.length === 0) {
+        // If no findings loaded, fetch some to get filter options
+        this.getFindings({ maxResults: 100 }).subscribe({
+          next: (response) => {
+            observer.next(this.extractFilterOptions(response.findings));
+            observer.complete();
+          },
+          error: (error) => {
+            observer.error(error);
+          }
+        });
+      } else {
+        observer.next(this.extractFilterOptions(findings));
+        observer.complete();
+      }
+    });
+  }
+
+  private extractFilterOptions(findings: SecurityHubFinding[]) {
+    const severities = [...new Set(findings.map(f => f.Severity.Label))].sort();
+    const workflowStatuses = [...new Set(findings.map(f => f.WorkflowStatus))].sort();
+    const recordStates = [...new Set(findings.map(f => f.RecordState))].sort();
+    const products = [...new Set(findings.map(f => f.Product))].sort();
+    const regions = [...new Set(findings.map(f => f.Region))].sort();
+    const complianceStatuses = [...new Set(findings.map(f => f.ComplianceStatus))].sort();
+
+    return {
+      severities,
+      workflowStatuses,
+      recordStates,
+      products,
+      regions,
+      complianceStatuses
+    };
+  }
+
+  private getErrorMessage(error: any): string {
+    if (error.error?.message) {
+      return error.error.message;
+    }
+    if (error.message) {
+      return error.message;
+    }
+    if (error.status === 401) {
+      return 'Authentication failed. Please log in again.';
+    }
+    if (error.status === 403) {
+      return 'Access denied. You do not have permission to view findings.';
+    }
+    if (error.status === 0) {
+      return 'Network error. Please check your connection.';
+    }
+    return 'An unexpected error occurred while fetching findings.';
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "hooks": [
+    {
+      "name": "Auto Commit & Push",
+      "description": "Automatically commit and push all changes after agent execution completes",
+      "trigger": "onAgentExecutionComplete",
+      "action": {
+        "type": "shellCommand",
+        "commands": [
+          "git add -A",
+          "git commit -m \"Auto-commit: Agent execution completed at $(date)\"",
+          "git push"
+        ]
+      },
+      "enabled": true
+    }
+  ]
+}
