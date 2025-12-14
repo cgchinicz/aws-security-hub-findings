@@ -1,7 +1,7 @@
 import json
 import logging
 from security_hub_processor import SecurityHubProcessor
-from error_handler import handle_error
+from error_handler import ErrorHandler
 
 # Configure logging
 logger = logging.getLogger()
@@ -58,4 +58,4 @@ def lambda_handler(event, context):
             
     except Exception as e:
         logger.error(f"Error processing request: {str(e)}")
-        return handle_error(e, event, context)
+        return ErrorHandler.handle_error(e, event)
