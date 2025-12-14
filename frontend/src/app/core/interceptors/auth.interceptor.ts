@@ -6,14 +6,19 @@ import { AuthService } from '../services/auth.service';
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   
+  console.log('Auth Interceptor: Processing request to', req.url);
+  
   // Add authorization header if user is authenticated
   const accessToken = authService.getAccessToken();
   if (accessToken) {
+    console.log('Auth Interceptor: Adding Authorization header');
     req = req.clone({
       setHeaders: {
         Authorization: `Bearer ${accessToken}`
       }
     });
+  } else {
+    console.log('Auth Interceptor: No access token, skipping Authorization header');
   }
 
   return next(req).pipe(

@@ -196,12 +196,37 @@ export class AuthService {
   }
 
   isAuthenticated(): boolean {
-    return this.hasValidTokens();
+    const isAuth = this.hasValidTokens();
+    console.log('Auth Service: isAuthenticated =', isAuth);
+    
+    if (!isAuth) {
+      const tokens = this.getStoredTokens();
+      if (!tokens) {
+        console.log('Auth Service: No tokens stored');
+      } else if (!tokens.access_token) {
+        console.log('Auth Service: No access token in stored tokens');
+      } else if (!tokens.id_token) {
+        console.log('Auth Service: No ID token in stored tokens');
+      } else if (this.areTokensExpired()) {
+        console.log('Auth Service: Tokens are expired');
+      }
+    }
+    
+    return isAuth;
   }
 
   getAccessToken(): string | null {
     const tokens = this.getStoredTokens();
-    return tokens?.access_token || null;
+    const token = tokens?.access_token || null;
+    
+    if (token) {
+      console.log('Auth Service: Access token found, length:', token.length);
+      console.log('Auth Service: Token starts with:', token.substring(0, 20) + '...');
+    } else {
+      console.log('Auth Service: No access token found');
+    }
+    
+    return token;
   }
 
   getIdToken(): string | null {
