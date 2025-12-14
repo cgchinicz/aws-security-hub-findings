@@ -16,17 +16,17 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     console.log('Auth Interceptor: Skipping Cognito endpoint, preserving existing auth header');
     // Don't add Bearer token for Cognito requests
   } else {
-    // Add authorization header if user is authenticated
-    const accessToken = authService.getAccessToken();
-    if (accessToken) {
-      console.log('Auth Interceptor: Adding Authorization header');
+    // Add authorization header if user is authenticated (use ID token like working Python script)
+    const idToken = authService.getIdToken();
+    if (idToken) {
+      console.log('Auth Interceptor: Adding Authorization header with ID token');
       req = req.clone({
         setHeaders: {
-          Authorization: `Bearer ${accessToken}`
+          Authorization: `Bearer ${idToken}`
         }
       });
     } else {
-      console.log('Auth Interceptor: No access token, skipping Authorization header');
+      console.log('Auth Interceptor: No ID token, skipping Authorization header');
     }
   }
 
@@ -36,11 +36,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (error.status === 401 && authService.isAuthenticated()) {
         return authService.refreshToken().pipe(
           switchMap(() => {
-            // Retry the original request with new token
-            const newToken = authService.getAccessToken();
+            // Retry the original request with new ID token
+            const newIdToken = authService.getIdToken();
             const retryReq = req.clone({
               setHeaders: {
-                Authorization: `Bearer ${newToken}`
+                Authorization: `Bearer ${newIdToken}`
               }
             });
             return next(retryReq);
