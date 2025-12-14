@@ -4,7 +4,7 @@
 
 The Security Hub Findings application uses AWS Cognito User Pool with ENTRA (Azure AD) integration for authentication. The implementation follows OAuth 2.0 Authorization Code Grant flow with client credentials.
 
-## Authentication Flow
+## Authentication Flow 
 
 ```mermaid
 sequenceDiagram
