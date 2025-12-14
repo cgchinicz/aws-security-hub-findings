@@ -8,17 +8,26 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   
   console.log('Auth Interceptor: Processing request to', req.url);
   
-  // Add authorization header if user is authenticated
-  const accessToken = authService.getAccessToken();
-  if (accessToken) {
-    console.log('Auth Interceptor: Adding Authorization header');
-    req = req.clone({
-      setHeaders: {
-        Authorization: `Bearer ${accessToken}`
-      }
-    });
+  // Skip adding Bearer token for Cognito token endpoint (it uses Basic auth)
+  const isCognitoTokenRequest = req.url.includes('/oauth2/token');
+  const isCognitoConfigRequest = req.url.includes('/cognito-config');
+  
+  if (isCognitoTokenRequest || isCognitoConfigRequest) {
+    console.log('Auth Interceptor: Skipping Cognito endpoint, preserving existing auth header');
+    // Don't add Bearer token for Cognito requests
   } else {
-    console.log('Auth Interceptor: No access token, skipping Authorization header');
+    // Add authorization header if user is authenticated
+    const accessToken = authService.getAccessToken();
+    if (accessToken) {
+      console.log('Auth Interceptor: Adding Authorization header');
+      req = req.clone({
+        setHeaders: {
+          Authorization: `Bearer ${accessToken}`
+        }
+      });
+    } else {
+      console.log('Auth Interceptor: No access token, skipping Authorization header');
+    }
   }
 
   return next(req).pipe(
