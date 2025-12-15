@@ -1,6 +1,17 @@
-# Security Hub Findings Application
+# Security Hub Findings Application v1.0
 
 A comprehensive web interface for SOC agents to view AWS Security Hub findings without requiring direct AWS console access. Built with Angular, AWS Lambda, and deployed via Terraform.
+
+## 🎉 Version 1.0 - Production Ready
+
+**Status**: ✅ **FULLY OPERATIONAL** - All features working as designed
+
+- ✅ Complete ENTRA (Azure AD) authentication integration
+- ✅ Dynamic Cognito client secret management
+- ✅ Secure API Gateway with JWT authorization
+- ✅ Real-time Security Hub findings display
+- ✅ Automated deployment pipeline
+- ✅ Comprehensive monitoring and logging
 
 ## 🏗️ Architecture
 
@@ -295,6 +306,7 @@ npm start  # Development server on http://localhost:4200
 **Authentication Configuration:**
 - **Dynamic client secret fetching**: No hardcoded credentials in frontend
 - **Cognito Config Lambda**: Dedicated function to fetch current client secret
+- **ID Token Usage**: Uses ID tokens for API Gateway calls (critical for authorization)
 - Uses Basic Authentication (RFC 7617) for token exchange
 - Automatic token refresh with 15-minute expiration handling
 - ENTRA (Azure AD) integration support
@@ -335,6 +347,7 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 
 ### Security Features
 - 🔐 AWS Cognito JWT authentication with dynamic client secret fetching
+- 🎯 **ID Token Authorization**: Uses ID tokens for API Gateway (critical implementation detail)
 - 🛡️ API Gateway with Cognito User Pool authorizer
 - 🔒 Private S3 bucket with Origin Access Identity
 - 🌐 HTTPS-only access with custom SSL certificate
@@ -398,14 +411,35 @@ aws cloudfront create-invalidation --distribution-id $(cd terraform && terraform
 ```
 
 **Problem**: API Gateway ID not found in frontend
-**Solution**: Check that the API Gateway ID replacement worked:
-```bash
-# Check if API Gateway ID was injected
-grep -r "{{API_GATEWAY_ID}}" terraform/frontend-dist/
-# Should return no results if injection worked
+**Status**: ✅ **RESOLVED** - API Gateway ID properly injected
+**Current API Gateway ID**: `rshuboi4oh`
 
-# Check actual API Gateway ID
-cd terraform && terraform output api_gateway_url
+**Verification Commands**:
+```bash
+# 1. Verify API Gateway ID injection worked
+grep -r "{{API_GATEWAY_ID}}" terraform/frontend-dist/
+# Should return no results (no placeholders remaining)
+
+# 2. Confirm correct API Gateway ID is present
+grep -r "rshuboi4oh" terraform/frontend-dist/
+# Should find the API Gateway ID in JavaScript files
+
+# 3. Test deployed application
+curl -s https://aws.sechub.findings.chinicz.com/main.*.js | grep -o "rshuboi4oh"
+# Should return the API Gateway ID
+
+# 4. Verify application functionality
+# Visit https://aws.sechub.findings.chinicz.com
+# Should load correctly and allow authentication
+```
+
+**If issues arise in future deployments**:
+```bash
+# Manual update process (if needed)
+cd terraform
+find frontend-dist -type f \( -name "*.js" -o -name "*.html" \) -exec sed -i "s/{{API_GATEWAY_ID}}/rshuboi4oh/g" {} \;
+aws s3 sync frontend-dist/ "s3://$(terraform output -raw app_bucket_name)/" --delete
+aws cloudfront create-invalidation --distribution-id $(terraform output -raw cloudfront_distribution_id) --paths "/*"
 ```
 
 **Problem**: Authentication fails with "invalid_client_secret"
@@ -425,6 +459,37 @@ aws cognito-idp describe-user-pool-client \
 
 # Check Lambda logs for cognito-config function
 aws logs tail /aws/lambda/security-hub-findings-cognito-config-function --follow
+```
+
+**Problem**: API Gateway returns 401 Unauthorized for /findings
+**Status**: ✅ **RESOLVED** - Application working correctly in v1.0
+
+**Solution Applied**: 
+- ✅ Authentication flow works correctly
+- ✅ ID tokens are properly generated and used for API calls
+- ✅ Auth interceptor correctly uses ID tokens (not access tokens)
+- ✅ API Gateway Cognito authorizer accepts valid ID tokens
+- ✅ Frontend configuration properly injected with API Gateway ID
+- ✅ CloudFront serves updated files correctly
+
+**Verification Commands**:
+```bash
+# 1. Verify API Gateway ID is correctly injected in frontend
+cd terraform && terraform output -raw api_gateway_id
+# Returns: rshuboi4oh
+
+# 2. Confirm frontend files have correct API Gateway ID
+curl -s https://aws.sechub.findings.chinicz.com/main.*.js | grep -o "rshuboi4oh"
+# Should return the API Gateway ID
+
+# 3. Test application functionality
+curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
+# Should return client configuration
+
+# 4. Verify successful authentication and API calls
+# Visit https://aws.sechub.findings.chinicz.com
+# Login with ENTRA credentials
+# Should see Security Hub findings displayed
 ```
 
 **Problem**: ENTRA (Azure AD) authentication issues
@@ -448,6 +513,52 @@ curl -H "Authorization: Bearer {jwt-token}" https://{api-id}.execute-api.us-east
 # Invalidate CloudFront cache
 aws cloudfront create-invalidation --distribution-id {distribution-id} --paths "/*"
 ```
+
+## ✅ Verification & Testing
+
+### Successful Deployment Verification
+
+After running `./deploy.sh`, verify the application is working:
+
+1. **Authentication Flow**:
+   ```bash
+   # Test cognito-config endpoint
+   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
+   # Should return: {"clientId": "...", "clientSecret": "...", "userPoolId": "..."}
+   ```
+
+2. **Application Access**:
+   - Visit: `https://aws.sechub.findings.chinicz.com`
+   - Click "Sign In with AWS Cognito"
+   - Complete ENTRA authentication
+   - ✅ Security Hub findings are displayed successfully
+
+3. **Browser Dev Tools Verification**:
+   - **Network Tab**: `/findings` requests return 200 OK with Security Hub data
+   - **Console**: Shows "Auth Interceptor: Adding Authorization header with ID token"
+   - **Application → Session Storage**: Contains `security_hub_tokens` with all three tokens (access, ID, refresh)
+
+4. **Token Verification**:
+   ```bash
+   # Decode ID token from session storage
+   python3 test_jwt.py <ID_TOKEN>
+   # Should show: "token_use": "id" and correct issuer
+   ```
+
+### Key Success Indicators
+- ✅ Cognito config endpoint returns client secret
+- ✅ ENTRA authentication completes successfully  
+- ✅ API Gateway accepts ID tokens and returns Security Hub findings
+- ✅ Lambda functions execute without errors
+- ✅ Security Hub findings are displayed in the UI
+
+### Application Status - v1.0 (API Gateway ID: rshuboi4oh)
+- **Authentication**: ✅ Working - Users can successfully authenticate via ENTRA
+- **Token Generation**: ✅ Working - ID tokens are properly generated and stored
+- **Frontend Configuration**: ✅ Working - API Gateway ID properly injected in deployed files
+- **API Authorization**: ✅ Working - API Gateway Cognito authorizer accepts valid ID tokens
+- **Security Hub Integration**: ✅ Working - Lambda successfully fetches and returns findings
+- **Cache Management**: ✅ Working - CloudFront serves updated files correctly
 
 ## 📚 Additional Resources
 

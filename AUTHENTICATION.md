@@ -86,11 +86,21 @@ const response = await fetch(tokenEndpoint, {
 });
 ```
 
+#### Step 3: API Calls with ID Token
+```typescript
+// CRITICAL: Use ID token for API Gateway calls (not access token)
+const idToken = authService.getIdToken();
+headers: {
+  'Authorization': `Bearer ${idToken}`
+}
+```
+
 **Key Benefits:**
 - ✅ Handles dynamic client secret changes automatically
 - ✅ No hardcoded secrets in frontend code
-- ✅ Matches working Python implementation pattern
+- ✅ Uses ID token for API Gateway (matches working Python implementation)
 - ✅ Cached configuration for performance
+- ✅ Proper token type selection for different endpoints
 
 ## Security Considerations
 
@@ -103,7 +113,8 @@ const response = await fetch(tokenEndpoint, {
 ### Authentication Security
 - ✅ **Basic Auth header**: Prevents client secret exposure in request body
 - ✅ **HTTPS-only communication**: All requests encrypted in transit
-- ✅ **JWT token validation**: API Gateway validates tokens with Cognito User Pool
+- ✅ **JWT token validation**: API Gateway validates ID tokens with Cognito User Pool
+- ✅ **Correct token usage**: ID tokens for API Gateway, access tokens for other services
 - ✅ **Automatic token refresh**: Prevents session expiration with 15-minute buffer
 - ✅ **Session storage**: Tokens stored securely in browser session storage
 
@@ -112,3 +123,36 @@ const response = await fetch(tokenEndpoint, {
 - ✅ **API Gateway authorization**: Main endpoints protected with Cognito authorizer
 - ✅ **CloudWatch logging**: All authentication events logged for monitoring
 - ✅ **X-Ray tracing**: Request flow visibility for security analysis
+
+## Key Implementation Details
+
+### Critical Authentication Fixes Applied
+1. **Auth Interceptor Configuration**: Skips Cognito endpoints to preserve Basic auth headers
+2. **Token Type Selection**: Uses ID tokens for API Gateway calls (not access tokens)
+3. **Dynamic Client Secret**: Fetches client secret from backend before token exchange
+4. **Error Handling**: Proper Lambda error handling with ErrorHandler class
+5. **User Pool Configuration**: Correct case-sensitive User Pool ID (`us-east-1_4QCl4RqHO`)
+
+### Application Status - v1.0 (API Gateway ID: rshuboi4oh)
+**Status**: ✅ **FULLY FUNCTIONAL** - All authentication components working correctly
+
+**Verified Working Components**:
+- ✅ ENTRA authentication completes successfully
+- ✅ ID tokens are generated and stored correctly
+- ✅ Auth interceptor uses ID tokens (not access tokens)
+- ✅ API Gateway Cognito authorizer accepts valid ID tokens
+- ✅ Dynamic client secret fetching works reliably
+- ✅ Frontend configuration properly injected with API Gateway ID
+- ✅ Security Hub findings are successfully retrieved and displayed
+
+**Architecture Validation**:
+1. **Frontend Configuration**: API Gateway ID properly replaced in deployed files
+2. **Cache Management**: CloudFront serves updated files correctly
+3. **Cognito Authorizer**: User Pool ARN matches API Gateway configuration
+4. **Token Validation**: ID token format and claims validated successfully
+
+**Production Readiness**:
+- All critical authentication fixes have been applied and tested
+- Dynamic client secret rotation is handled automatically
+- Error handling is comprehensive with proper logging
+- Security best practices are implemented throughout

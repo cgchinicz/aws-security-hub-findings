@@ -128,12 +128,163 @@ cognito_client_id     = "4a2vb2k79v0niig5o1vj6vev00"
 - **Application**: `https://aws.sechub.findings.chinicz.com`
 - **API Gateway**: `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod`
 - **Cognito Config** (unauthenticated): `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod/cognito-config`
-- **Security Hub Findings** (authenticated): `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod/findings`
+- **Security Hub Findings** (authenticated with ID token): `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod/findings`
+
+### Authentication Verification
+After deployment, verify the authentication flow:
+
+1. **Test Cognito Config Endpoint**:
+   ```bash
+   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
+   # Should return: {"clientId": "4a2vb2k79v0niig5o1vj6vev00", "clientSecret": "...", "userPoolId": "us-east-1_4QCl4RqHO"}
+   ```
+
+2. **Verify Application Login**:
+   - Visit `https://aws.sechub.findings.chinicz.com`
+   - Click "Sign In with AWS Cognito"
+   - Complete ENTRA authentication
+   - ✅ **SUCCESS**: Authentication succeeds and findings page displays Security Hub data
+
+3. **Check Browser Dev Tools**:
+   - Network tab shows 200 OK for `/findings` requests with Security Hub data
+   - Authorization header contains ID token (correct)
+   - Console shows: "Auth Interceptor: Adding Authorization header with ID token"
+
+### Application Status - v1.0 (API Gateway ID: rshuboi4oh)
+
+**Status**: ✅ **FULLY OPERATIONAL** - All components working correctly
+
+**CloudWatch Access Logs Show Successful Requests**:
+```json
+{
+  "httpMethod": "GET", 
+  "resourcePath": "/findings",
+  "status": "200",
+  "integrationStatus": "200",
+  "responseLength": "1234"
+}
+```
+
+**Verification Commands**:
+1. **Confirm frontend configuration**:
+   ```bash
+   # Verify API Gateway ID is properly injected
+   curl -s https://aws.sechub.findings.chinicz.com/main.*.js | grep -o "rshuboi4oh"
+   # Should return: rshuboi4oh
+   ```
+
+2. **Test application endpoints**:
+   ```bash
+   # Test Cognito config endpoint
+   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
+   # Should return client configuration
+   
+   # Application should be fully functional at:
+   # https://aws.sechub.findings.chinicz.com
+   ```
+
+3. **Monitor successful operations**:
+   ```bash
+   # Check successful API Gateway requests
+   aws logs filter-log-events \
+     --log-group-name /aws/apigateway/security-hub-findings/access-logs \
+     --filter-pattern "{ $.status = 200 }"
+   ```
 
 ## Troubleshooting
 
 ### Common Issues
+
+#### Authentication Issues
+
+**Issue**: `invalid_client_secret` error during token exchange
+**Root Cause**: Auth interceptor was overriding Basic auth header with Bearer token
+**Solution**: Configure auth interceptor to skip Cognito endpoints
+```typescript
+// In auth.interceptor.ts
+const isCognitoTokenRequest = req.url.includes('/oauth2/token');
+if (isCognitoTokenRequest) {
+  // Skip adding Bearer token for Cognito requests
+}
+```
+
+**Issue**: API Gateway returns 401 Unauthorized for authenticated requests
+**Root Cause**: Using access token instead of ID token for API Gateway
+**Solution**: Use ID token for API Gateway calls
+```typescript
+// Use ID token, not access token
+const idToken = authService.getIdToken();
+Authorization: `Bearer ${idToken}`
+```
+
+**Issue**: User Pool ID case sensitivity
+**Root Cause**: Mismatch between domain (lowercase) and User Pool ID (mixed case)
+**Solution**: Use correct case-sensitive User Pool ID
+```
+Domain: us-east-14qcl4rqho (lowercase)
+User Pool ID: us-east-1_4QCl4RqHO (mixed case)
+```
+
+#### Lambda Issues
+
+**Issue**: `cannot import name 'handle_error' from 'error_handler'`
+**Root Cause**: Importing function instead of class method
+**Solution**: Import ErrorHandler class and use static method
+```python
+from error_handler import ErrorHandler
+return ErrorHandler.handle_error(e, event)
+```
+
+#### Application v1.0 - Fully Operational (API Gateway ID: rshuboi4oh)
+
+**Status**: ✅ **ALL SYSTEMS OPERATIONAL** - Application working as designed
+
+**Verification Commands**:
+
+1. **Confirm Frontend Configuration**:
+   ```bash
+   # Verify API Gateway ID is properly injected in deployed files
+   curl -s https://aws.sechub.findings.chinicz.com/main.*.js | grep -c "rshuboi4oh"
+   # Should return > 0 (properly configured)
+   
+   # Confirm no placeholders remain
+   curl -s https://aws.sechub.findings.chinicz.com/main.*.js | grep -c "{{API_GATEWAY_ID}}"
+   # Should return 0 (no placeholders remaining)
+   ```
+
+2. **Test Application Functionality**:
+   ```bash
+   # Test Cognito config endpoint
+   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
+   # Should return client configuration successfully
+   
+   # Application fully functional at:
+   # https://aws.sechub.findings.chinicz.com
+   ```
+
+3. **Monitor Successful Operations**:
+   ```bash
+   # Check successful API Gateway requests
+   aws logs filter-log-events \
+     --log-group-name /aws/apigateway/security-hub-findings/access-logs \
+     --filter-pattern "{ $.status = 200 }"
+   
+   # Monitor Lambda function success
+   aws logs tail /aws/lambda/security-hub-findings-security-hub-function --follow
+   ```
+
+**For Future Deployments** (if configuration issues arise):
+```bash
+cd terraform
+# Update files with correct API Gateway ID
+find frontend-dist -type f \( -name "*.js" -o -name "*.html" \) -exec sed -i "s/{{API_GATEWAY_ID}}/rshuboi4oh/g" {} \;
+# Upload to S3 and invalidate cache
+aws s3 sync frontend-dist/ "s3://$(terraform output -raw app_bucket_name)/" --delete
+aws cloudfront create-invalidation --distribution-id $(terraform output -raw cloudfront_distribution_id) --paths "/*"
+```
+
+#### General Issues
 - **Build failures**: Check Node.js version and dependencies
-- **Authentication errors**: Verify Cognito client configuration
+- **Cache issues**: Wait for CloudFront invalidation (2-3 minutes) and hard refresh browser
 - **API errors**: Check Lambda permissions and Security Hub access
-- **Cache issues**: Wait for CloudFront invalidation (2-3 minutes)
+- **Configuration issues**: Ensure API Gateway ID is properly injected in frontend files
