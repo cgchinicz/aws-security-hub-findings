@@ -62,12 +62,13 @@ resource "aws_api_gateway_method" "findings_options" {
   authorization = "NONE"
 }
 
-# GET method for /cognito-config (no auth required)
+# GET method for /cognito-config (requires API key)
 resource "aws_api_gateway_method" "cognito_config_get" {
-  rest_api_id   = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id   = aws_api_gateway_resource.cognito_config_resource.id
-  http_method   = "GET"
-  authorization = "NONE"
+  rest_api_id      = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id      = aws_api_gateway_resource.cognito_config_resource.id
+  http_method      = "GET"
+  authorization    = "NONE"
+  api_key_required = true
 }
 
 # OPTIONS method for /cognito-config CORS
@@ -390,4 +391,50 @@ resource "aws_iam_role_policy_attachment" "api_gateway_cloudwatch_policy" {
 # API Gateway Account settings for CloudWatch logging
 resource "aws_api_gateway_account" "api_gateway_account" {
   cloudwatch_role_arn = aws_iam_role.api_gateway_cloudwatch_role.arn
+}
+
+# API Key for SOC operators to access Cognito configuration
+resource "aws_api_gateway_api_key" "sechub_cognito_config_key" {
+  name        = "${var.project_name}-sechub-cognito-config-key"
+  description = "API Key for SOC operators to access Cognito configuration endpoint"
+  enabled     = true
+
+  tags = {
+    Name        = "${var.project_name}-sechub-api-key"
+    Environment = var.environment
+    Purpose     = "SOC Cognito Config Access"
+  }
+}
+
+# Usage plan for SOC Cognito config access
+resource "aws_api_gateway_usage_plan" "sechub_cognito_config_plan" {
+  name        = "${var.project_name}-sechub-cognito-config-plan"
+  description = "Usage plan for SOC operators to access Cognito configuration"
+
+  api_stages {
+    api_id = aws_api_gateway_rest_api.security_hub_api.id
+    stage  = aws_api_gateway_stage.security_hub_api_stage.stage_name
+  }
+
+  throttle_settings {
+    rate_limit  = 100
+    burst_limit = 200
+  }
+
+  quota_settings {
+    limit  = 1000
+    period = "DAY"
+  }
+
+  tags = {
+    Name        = "${var.project_name}-sechub-usage-plan"
+    Environment = var.environment
+  }
+}
+
+# Associate API key with usage plan
+resource "aws_api_gateway_usage_plan_key" "sechub_cognito_config_key_association" {
+  key_id        = aws_api_gateway_api_key.sechub_cognito_config_key.id
+  key_type      = "API_KEY"
+  usage_plan_id = aws_api_gateway_usage_plan.sechub_cognito_config_plan.id
 }

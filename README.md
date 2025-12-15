@@ -306,6 +306,7 @@ npm start  # Development server on http://localhost:4200
 **Authentication Configuration:**
 - **Dynamic client secret fetching**: No hardcoded credentials in frontend
 - **Cognito Config Lambda**: Dedicated function to fetch current client secret
+- **SecHub API Key Security**: Cognito config endpoint protected with API key authentication
 - **ID Token Usage**: Uses ID tokens for API Gateway calls (critical for authorization)
 - Uses Basic Authentication (RFC 7617) for token exchange
 - Automatic token refresh with 15-minute expiration handling
@@ -351,6 +352,7 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 - 🛡️ API Gateway with Cognito User Pool authorizer
 - 🔒 Private S3 bucket with Origin Access Identity
 - 🌐 HTTPS-only access with custom SSL certificate
+- 🔑 **SecHub API Key Protection**: Cognito config endpoint secured with API key
 - 🔑 Dynamic client secret management (no hardcoded credentials)
 - 📊 Comprehensive logging and monitoring
 

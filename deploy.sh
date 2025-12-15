@@ -83,24 +83,38 @@ copy_frontend_artifacts() {
     print_success "Frontend artifacts copied"
 }
 
-# Update frontend configuration with API Gateway ID
+# Update frontend configuration with API Gateway ID and SecHub API Key
 update_frontend_config() {
-    print_status "Getting API Gateway ID from deployment..."
+    print_status "Getting configuration from deployment..."
     
     cd terraform
     
     # Get API Gateway ID from Terraform output
     API_GATEWAY_ID=$(terraform output -raw api_gateway_id 2>/dev/null || echo "")
     
+    # Get SecHub API Key from Terraform output
+    SECHUB_API_KEY=$(terraform output -raw sechub_api_key_value 2>/dev/null || echo "")
+    
     if [ -n "$API_GATEWAY_ID" ]; then
         print_status "Updating frontend configuration with API Gateway ID: $API_GATEWAY_ID"
         
-        # Update all files that contain the placeholder
+        # Update all files that contain the API Gateway ID placeholder
         find frontend-dist -type f \( -name "*.js" -o -name "*.html" \) -exec sed -i "s/{{API_GATEWAY_ID}}/$API_GATEWAY_ID/g" {} \;
         
         print_success "Frontend configuration updated with API Gateway ID: $API_GATEWAY_ID"
     else
         print_warning "Could not get API Gateway ID from Terraform output"
+    fi
+    
+    if [ -n "$SECHUB_API_KEY" ]; then
+        print_status "Updating frontend configuration with SecHub API Key"
+        
+        # Update all files that contain the SecHub API Key placeholder
+        find frontend-dist -type f \( -name "*.js" -o -name "*.html" \) -exec sed -i "s/{{SECHUB_API_KEY}}/$SECHUB_API_KEY/g" {} \;
+        
+        print_success "Frontend configuration updated with SecHub API Key"
+    else
+        print_warning "Could not get SecHub API Key from Terraform output"
     fi
     
     cd ..
@@ -211,6 +225,7 @@ get_outputs() {
     CLOUDFRONT_DOMAIN=$(terraform output -raw cloudfront_domain_name 2>/dev/null || echo "Not available")
     CUSTOM_DOMAIN=$(terraform output -raw custom_domain_name 2>/dev/null || echo "Not available")
     API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "Not available")
+    SECHUB_API_KEY=$(terraform output -raw sechub_api_key_value 2>/dev/null || echo "Not available")
     
     cd ..
     
@@ -222,6 +237,16 @@ get_outputs() {
     echo "🌐 Application URL (Custom Domain): https://$CUSTOM_DOMAIN"
     echo "🌐 Application URL (CloudFront): https://$CLOUDFRONT_DOMAIN"
     echo "🔗 API Gateway URL: $API_URL"
+    echo
+    echo "🔑 SOC Operator Setup:"
+    echo "======================"
+    echo "SecHub API Key: $SECHUB_API_KEY"
+    echo
+    echo "📝 SOC Operator Instructions:"
+    echo "1. Copy the SecHub API Key above"
+    echo "2. Create environment variable on your Windows 11 desktop:"
+    echo "   set SECHUB_API_KEY=$SECHUB_API_KEY"
+    echo "3. Or save to batch file: set-sechub-key.bat"
     echo
     echo "📝 Next Steps:"
     echo "1. Wait a few minutes for CloudFront distribution to fully deploy"

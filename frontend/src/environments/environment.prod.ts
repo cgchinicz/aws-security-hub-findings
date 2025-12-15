@@ -1,6 +1,7 @@
 export const environment = {
   production: true,
   apiUrl: 'https://{{API_GATEWAY_ID}}.execute-api.us-east-1.amazonaws.com/prod',
+  sechubApiKey: '{{SECHUB_API_KEY}}',
   cognito: {
     clientId: '4a2vb2k79v0niig5o1vj6vev00',
     domain: 'https://us-east-14qcl4rqho.auth.us-east-1.amazoncognito.com',

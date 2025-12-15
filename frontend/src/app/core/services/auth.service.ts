@@ -44,7 +44,18 @@ export class AuthService {
     const configUrl = `${environment.apiUrl}/cognito-config`;
     
     return new Observable(observer => {
-      this.http.get<CognitoConfig>(configUrl).subscribe({
+      // Check if API key is available
+      if (!environment.sechubApiKey || environment.sechubApiKey === '{{SECHUB_API_KEY}}') {
+        console.error('SecHub API key not configured');
+        observer.error(new Error('SecHub API key not configured'));
+        return;
+      }
+
+      this.http.get<CognitoConfig>(configUrl, {
+        headers: {
+          'X-API-Key': environment.sechubApiKey
+        }
+      }).subscribe({
         next: (config) => {
           console.log('Fetched Cognito configuration:', {
             clientId: config.clientId,
@@ -59,6 +70,9 @@ export class AuthService {
         },
         error: (error) => {
           console.error('Failed to fetch Cognito config:', error);
+          if (error.status === 403) {
+            console.error('API key authentication failed - check SecHub API key configuration');
+          }
           observer.error(error);
         }
       });
