@@ -2,37 +2,15 @@
 
 ## SecHub API Key Configuration
 
-The Security Hub Findings application now requires an API key for enhanced security. Follow these steps to configure your Windows 11 desktop:
+The Security Hub Findings application now requires an API key for enhanced security. 
 
-### Option 1: Temporary Session (Quick Setup)
+**IMPORTANT**: The API key is automatically injected into the application during deployment. SOC operators do **NOT** need to configure any environment variables.
 
-1. **Get your API key** from the deployment administrator
-2. **Run the batch file**:
-   - Copy `set-sechub-key.bat` to your desktop
-   - Edit the file and replace `YOUR_API_KEY_HERE` with your actual API key
-   - Double-click to run the batch file
-   - The API key will be active for your current session
+### How It Works
 
-### Option 2: Permanent Configuration (Recommended)
-
-1. **Open System Properties**:
-   - Press `Win + R`, type `sysdm.cpl`, press Enter
-   - Click "Environment Variables"
-
-2. **Add User Variable**:
-   - Click "New" under User variables
-   - Variable name: `SECHUB_API_KEY`
-   - Variable value: `[Your API Key Here]`
-   - Click OK
-
-3. **Restart your browser** to pick up the new environment variable
-
-### Option 3: Command Line Setup
-
-Open Command Prompt and run:
-```batch
-setx SECHUB_API_KEY "your-api-key-here"
-```
+1. **Deployment Time**: The API key is automatically injected into the Angular application during deployment
+2. **SOC Access**: No additional configuration required - just access the application
+3. **Security**: The API key is embedded in the application and sent automatically with requests
 
 ## Security Notes
 
