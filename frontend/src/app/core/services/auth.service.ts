@@ -23,129 +23,84 @@ export interface CognitoConfig {
 })
 export class AuthService {
   private readonly STORAGE_KEY = 'security_hub_tokens';
-  private readonly CONFIG_STORAGE_KEY = 'cognito_config';
   private readonly authStateSubject = new BehaviorSubject<boolean>(this.hasValidTokens());
   
   public readonly authState$ = this.authStateSubject.asObservable();
-  private cognitoConfig: CognitoConfig | null = null;
+  
+  // Use embedded Cognito configuration from environment
+  private readonly cognitoConfig: CognitoConfig = {
+    clientId: environment.cognito.clientId,
+    clientSecret: environment.cognito.clientSecret,
+    userPoolId: environment.cognito.userPoolId
+  };
 
   constructor(
     private http: HttpClient,
     private router: Router
   ) {
-    this.loadCachedConfig();
+    console.log('Auth Service: Using embedded Cognito configuration', {
+      clientId: this.cognitoConfig.clientId,
+      clientSecret: this.cognitoConfig.clientSecret ? '***PRESENT***' : '***MISSING***',
+      userPoolId: this.cognitoConfig.userPoolId
+    });
     this.checkTokenExpiration();
   }
 
   /**
-   * Fetch Cognito configuration from backend
+   * Get embedded Cognito configuration (synchronous access)
    */
-  private fetchCognitoConfig(): Observable<CognitoConfig> {
-    const configUrl = `${environment.apiUrl}/cognito-config`;
-    
-    return new Observable(observer => {
-      // Check if API key is available
-      if (!environment.sechubApiKey || environment.sechubApiKey === '{{SECHUB_API_KEY}}') {
-        console.error('SecHub API key not configured');
-        observer.error(new Error('SecHub API key not configured'));
-        return;
-      }
-
-      this.http.get<CognitoConfig>(configUrl, {
-        headers: {
-          'X-API-Key': environment.sechubApiKey
-        }
-      }).subscribe({
-        next: (config) => {
-          console.log('Fetched Cognito configuration:', {
-            clientId: config.clientId,
-            clientSecret: config.clientSecret ? '***PRESENT***' : '***MISSING***',
-            userPoolId: config.userPoolId
-          });
-          
-          this.cognitoConfig = config;
-          this.cacheConfig(config);
-          observer.next(config);
-          observer.complete();
-        },
-        error: (error) => {
-          console.error('Failed to fetch Cognito config:', error);
-          if (error.status === 403) {
-            console.error('API key authentication failed - check SecHub API key configuration');
-          }
-          observer.error(error);
-        }
-      });
-    });
+  private getCognitoConfig(): CognitoConfig {
+    return this.cognitoConfig;
   }
 
   /**
-   * Get Cognito configuration (fetch if not cached)
-   */
-  private getCognitoConfig(): Observable<CognitoConfig> {
-    if (this.cognitoConfig) {
-      return new Observable(observer => {
-        observer.next(this.cognitoConfig!);
-        observer.complete();
-      });
-    }
-    
-    return this.fetchCognitoConfig();
-  }
-
-  /**
-   * Initiate Cognito OAuth login flow
+   * Initiate Cognito OAuth login flow using embedded configuration
    */
   login(): void {
+    console.log('Auth Service: Initiating login with embedded configuration');
     const authUrl = this.buildAuthUrl();
     window.location.href = authUrl;
   }
 
   /**
-   * Handle OAuth callback and exchange code for tokens
+   * Handle OAuth callback and exchange code for tokens using embedded configuration
    */
   handleCallback(code: string): Observable<CognitoTokens> {
     return new Observable(observer => {
-      this.getCognitoConfig().subscribe({
-        next: (config) => {
-          console.log('Using fetched config for token exchange:', {
-            clientId: config.clientId,
-            clientSecret: config.clientSecret ? '***PRESENT***' : '***MISSING***'
-          });
+      const config = this.getCognitoConfig();
+      
+      console.log('Using embedded config for token exchange:', {
+        clientId: config.clientId,
+        clientSecret: config.clientSecret ? '***PRESENT***' : '***MISSING***'
+      });
 
-          const tokenRequest = {
-            grant_type: 'authorization_code',
-            client_id: config.clientId,
-            code: code,
-            redirect_uri: environment.cognito.redirectUri
-          };
+      const tokenRequest = {
+        grant_type: 'authorization_code',
+        client_id: config.clientId,
+        code: code,
+        redirect_uri: environment.cognito.redirectUri
+      };
 
-          const body = new URLSearchParams(tokenRequest).toString();
-          const basicAuth = btoa(`${config.clientId}:${config.clientSecret}`);
-          
-          console.log('Making token request with dynamic client secret');
-          
-          this.http.post<CognitoTokens>(environment.cognito.tokenEndpoint, body, {
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-              'Authorization': `Basic ${basicAuth}`
-            }
-          }).subscribe({
-            next: (tokens) => {
-              console.log('Token exchange successful with dynamic client secret!');
-              this.storeTokens(tokens);
-              this.authStateSubject.next(true);
-              observer.next(tokens);
-              observer.complete();
-            },
-            error: (error) => {
-              console.error('Token exchange failed:', error);
-              observer.error(error);
-            }
-          });
+      const body = new URLSearchParams(tokenRequest).toString();
+      const basicAuth = btoa(`${config.clientId}:${config.clientSecret}`);
+      
+      console.log('Making token request with embedded client secret');
+      
+      this.http.post<CognitoTokens>(environment.cognito.tokenEndpoint, body, {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${basicAuth}`
+        }
+      }).subscribe({
+        next: (tokens) => {
+          console.log('Token exchange successful with embedded client secret!');
+          this.storeTokens(tokens);
+          this.authStateSubject.next(true);
+          observer.next(tokens);
+          observer.complete();
         },
         error: (error) => {
-          console.error('Failed to get Cognito config:', error);
+          console.error('Token exchange failed:', error);
           observer.error(error);
         }
       });
@@ -153,7 +108,7 @@ export class AuthService {
   }
 
   /**
-   * Refresh access token using refresh token
+   * Refresh access token using refresh token and embedded configuration
    */
   refreshToken(): Observable<CognitoTokens> {
     const tokens = this.getStoredTokens();
@@ -162,41 +117,35 @@ export class AuthService {
     }
 
     return new Observable(observer => {
-      this.getCognitoConfig().subscribe({
-        next: (config) => {
-          const refreshRequest = {
-            grant_type: 'refresh_token',
-            refresh_token: tokens.refresh_token
-          };
+      const config = this.getCognitoConfig();
+      
+      const refreshRequest = {
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh_token
+      };
 
-          const body = new URLSearchParams(refreshRequest).toString();
-          const basicAuth = btoa(`${config.clientId}:${config.clientSecret}`);
+      const body = new URLSearchParams(refreshRequest).toString();
+      const basicAuth = btoa(`${config.clientId}:${config.clientSecret}`);
 
-          this.http.post<CognitoTokens>(environment.cognito.tokenEndpoint, body, {
-            headers: {
-              'Content-Type': 'application/x-www-form-urlencoded',
-              'Authorization': `Basic ${basicAuth}`
-            }
-          }).subscribe({
-            next: (newTokens) => {
-              if (!newTokens.refresh_token && tokens.refresh_token) {
-                newTokens.refresh_token = tokens.refresh_token;
-              }
-              
-              this.storeTokens(newTokens);
-              this.authStateSubject.next(true);
-              observer.next(newTokens);
-              observer.complete();
-            },
-            error: (error) => {
-              console.error('Token refresh failed:', error);
-              this.logout();
-              observer.error(error);
-            }
-          });
+      this.http.post<CognitoTokens>(environment.cognito.tokenEndpoint, body, {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Authorization': `Basic ${basicAuth}`
+        }
+      }).subscribe({
+        next: (newTokens) => {
+          if (!newTokens.refresh_token && tokens.refresh_token) {
+            newTokens.refresh_token = tokens.refresh_token;
+          }
+          
+          this.storeTokens(newTokens);
+          this.authStateSubject.next(true);
+          observer.next(newTokens);
+          observer.complete();
         },
         error: (error) => {
-          console.error('Failed to get Cognito config for refresh:', error);
+          console.error('Token refresh failed:', error);
+          this.logout();
           observer.error(error);
         }
       });
@@ -273,25 +222,7 @@ export class AuthService {
     return `${environment.cognito.authEndpoint}?${params.toString()}`;
   }
 
-  private loadCachedConfig(): void {
-    try {
-      const cached = sessionStorage.getItem(this.CONFIG_STORAGE_KEY);
-      if (cached) {
-        this.cognitoConfig = JSON.parse(cached);
-        console.log('Loaded cached Cognito configuration');
-      }
-    } catch (error) {
-      console.error('Failed to load cached Cognito configuration:', error);
-    }
-  }
 
-  private cacheConfig(config: CognitoConfig): void {
-    try {
-      sessionStorage.setItem(this.CONFIG_STORAGE_KEY, JSON.stringify(config));
-    } catch (error) {
-      console.error('Failed to cache Cognito configuration:', error);
-    }
-  }
 
   private storeTokens(tokens: CognitoTokens): void {
     const tokenData = {
@@ -319,8 +250,6 @@ export class AuthService {
   private clearTokens(): void {
     try {
       sessionStorage.removeItem(this.STORAGE_KEY);
-      sessionStorage.removeItem(this.CONFIG_STORAGE_KEY);
-      this.cognitoConfig = null;
     } catch (error) {
       console.error('Failed to clear tokens:', error);
     }

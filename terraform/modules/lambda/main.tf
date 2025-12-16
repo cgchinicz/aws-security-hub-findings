@@ -21,10 +21,10 @@ resource "aws_iam_role" "lambda_role" {
   }
 }
 
-# IAM policy for Security Hub and Cognito access
+# IAM policy for Security Hub access
 resource "aws_iam_policy" "lambda_security_hub_policy" {
   name        = "${var.project_name}-lambda-security-hub-policy"
-  description = "Policy for Lambda to access Security Hub and Cognito"
+  description = "Policy for Lambda to access Security Hub"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -38,36 +38,12 @@ resource "aws_iam_policy" "lambda_security_hub_policy" {
           "securityhub:GetInsights"
         ]
         Resource = "*"
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "cognito-idp:DescribeUserPoolClient"
-        ]
-        Resource = "*"
       }
     ]
   })
 }
 
-# IAM policy for Cognito access
-resource "aws_iam_policy" "lambda_cognito_policy" {
-  name        = "${var.project_name}-lambda-cognito-policy"
-  description = "Policy for Lambda to access Cognito User Pool"
 
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Action = [
-          "cognito-idp:DescribeUserPoolClient"
-        ]
-        Resource = "*"
-      }
-    ]
-  })
-}
 
 # IAM policy for CloudWatch Logs
 resource "aws_iam_policy" "lambda_logs_policy" {
@@ -96,10 +72,7 @@ resource "aws_iam_role_policy_attachment" "lambda_security_hub_policy_attachment
   policy_arn = aws_iam_policy.lambda_security_hub_policy.arn
 }
 
-resource "aws_iam_role_policy_attachment" "lambda_cognito_policy_attachment" {
-  role       = aws_iam_role.lambda_role.name
-  policy_arn = aws_iam_policy.lambda_cognito_policy.arn
-}
+
 
 resource "aws_iam_role_policy_attachment" "lambda_logs_policy_attachment" {
   role       = aws_iam_role.lambda_role.name
@@ -123,15 +96,7 @@ resource "aws_cloudwatch_log_group" "lambda_logs" {
   }
 }
 
-resource "aws_cloudwatch_log_group" "cognito_config_logs" {
-  name              = "/aws/lambda/${var.project_name}-cognito-config-function"
-  retention_in_days = 14
 
-  tags = {
-    Name        = "${var.project_name}-cognito-config-logs"
-    Environment = var.environment
-  }
-}
 
 # Lambda function
 resource "aws_lambda_function" "security_hub_function" {
@@ -169,40 +134,7 @@ resource "aws_lambda_function" "security_hub_function" {
   }
 }
 
-resource "aws_lambda_function" "cognito_config_function" {
-  filename         = data.archive_file.cognito_config_zip.output_path
-  function_name    = "${var.project_name}-cognito-config-function"
-  role            = aws_iam_role.lambda_role.arn
-  handler         = "cognito_config.lambda_handler"
-  source_code_hash = data.archive_file.cognito_config_zip.output_base64sha256
-  runtime         = "python3.9"
-  timeout         = 30
-  memory_size     = 256
 
-  environment {
-    variables = {
-      LOG_LEVEL = "INFO"
-      REGION    = data.aws_region.current.name
-    }
-  }
-
-  # Enable X-Ray tracing
-  tracing_config {
-    mode = "Active"
-  }
-
-  depends_on = [
-    aws_iam_role_policy_attachment.lambda_cognito_policy_attachment,
-    aws_iam_role_policy_attachment.lambda_logs_policy_attachment,
-    aws_iam_role_policy_attachment.lambda_xray_policy_attachment,
-    aws_cloudwatch_log_group.cognito_config_logs,
-  ]
-
-  tags = {
-    Name        = "${var.project_name}-cognito-config-function"
-    Environment = var.environment
-  }
-}
 
 # Data sources
 data "aws_region" "current" {}
@@ -228,13 +160,3 @@ data "archive_file" "lambda_zip" {
   }
 }
 
-# Create Cognito Config Lambda deployment package
-data "archive_file" "cognito_config_zip" {
-  type        = "zip"
-  output_path = "${path.module}/cognito_config_function.zip"
-  
-  source {
-    content  = file("${path.root}/../backend/lambda/cognito_config.py")
-    filename = "cognito_config.py"
-  }
-}

@@ -4,8 +4,10 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
-    "build:prod": "ng build --configuration production",
+    "build": "node scripts/build-with-env.js",
+    "build:prod": "node scripts/build-with-env.js --production",
+    "build:legacy": "ng build",
+    "build:legacy:prod": "ng build --configuration production",
     "test": "ng test",
     "lint": "ng lint",
     "e2e": "ng e2e"

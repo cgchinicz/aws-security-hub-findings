@@ -33,17 +33,3 @@ variable "cognito_client_id" {
   type        = string
 }
 
-variable "cognito_config_function_arn" {
-  description = "ARN of the Cognito Config Lambda function"
-  type        = string
-}
-
-variable "cognito_config_function_name" {
-  description = "Name of the Cognito Config Lambda function"
-  type        = string
-}
-
-variable "cognito_config_function_invoke_arn" {
-  description = "Invoke ARN of the Cognito Config Lambda function"
-  type        = string
-}

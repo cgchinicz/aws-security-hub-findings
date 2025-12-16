@@ -20,12 +20,7 @@ resource "aws_api_gateway_resource" "findings_resource" {
   path_part   = "findings"
 }
 
-# API Gateway Resource for /cognito-config
-resource "aws_api_gateway_resource" "cognito_config_resource" {
-  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
-  parent_id   = aws_api_gateway_rest_api.security_hub_api.root_resource_id
-  path_part   = "cognito-config"
-}
+
 
 # Cognito User Pool Authorizer
 resource "aws_api_gateway_authorizer" "cognito_authorizer" {
@@ -62,22 +57,9 @@ resource "aws_api_gateway_method" "findings_options" {
   authorization = "NONE"
 }
 
-# GET method for /cognito-config (requires API key)
-resource "aws_api_gateway_method" "cognito_config_get" {
-  rest_api_id      = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id      = aws_api_gateway_resource.cognito_config_resource.id
-  http_method      = "GET"
-  authorization    = "NONE"
-  api_key_required = true
-}
 
-# OPTIONS method for /cognito-config CORS
-resource "aws_api_gateway_method" "cognito_config_options" {
-  rest_api_id   = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id   = aws_api_gateway_resource.cognito_config_resource.id
-  http_method   = "OPTIONS"
-  authorization = "NONE"
-}
+
+
 
 # Lambda integration for GET method
 resource "aws_api_gateway_integration" "findings_lambda_integration" {
@@ -104,30 +86,9 @@ resource "aws_api_gateway_integration" "findings_cors_integration" {
   }
 }
 
-# Lambda integration for /cognito-config GET method
-resource "aws_api_gateway_integration" "cognito_config_lambda_integration" {
-  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id = aws_api_gateway_resource.cognito_config_resource.id
-  http_method = aws_api_gateway_method.cognito_config_get.http_method
 
-  integration_http_method = "POST"
-  type                   = "AWS_PROXY"
-  uri                    = var.cognito_config_function_invoke_arn
-}
 
-# CORS integration for /cognito-config OPTIONS method
-resource "aws_api_gateway_integration" "cognito_config_cors_integration" {
-  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id = aws_api_gateway_resource.cognito_config_resource.id
-  http_method = aws_api_gateway_method.cognito_config_options.http_method
 
-  type = "MOCK"
-  request_templates = {
-    "application/json" = jsonencode({
-      statusCode = 200
-    })
-  }
-}
 
 # Method response for GET
 resource "aws_api_gateway_method_response" "findings_get_response" {
@@ -173,49 +134,9 @@ resource "aws_api_gateway_integration_response" "findings_cors_integration_respo
   depends_on = [aws_api_gateway_integration.findings_cors_integration]
 }
 
-# Method response for /cognito-config GET
-resource "aws_api_gateway_method_response" "cognito_config_get_response" {
-  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id = aws_api_gateway_resource.cognito_config_resource.id
-  http_method = aws_api_gateway_method.cognito_config_get.http_method
-  status_code = "200"
 
-  response_parameters = {
-    "method.response.header.Access-Control-Allow-Origin"  = true
-    "method.response.header.Access-Control-Allow-Headers" = true
-    "method.response.header.Access-Control-Allow-Methods" = true
-  }
-}
 
-# Method response for /cognito-config OPTIONS (CORS)
-resource "aws_api_gateway_method_response" "cognito_config_options_response" {
-  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id = aws_api_gateway_resource.cognito_config_resource.id
-  http_method = aws_api_gateway_method.cognito_config_options.http_method
-  status_code = "200"
 
-  response_parameters = {
-    "method.response.header.Access-Control-Allow-Origin"  = true
-    "method.response.header.Access-Control-Allow-Headers" = true
-    "method.response.header.Access-Control-Allow-Methods" = true
-  }
-}
-
-# Integration response for /cognito-config OPTIONS (CORS)
-resource "aws_api_gateway_integration_response" "cognito_config_cors_integration_response" {
-  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
-  resource_id = aws_api_gateway_resource.cognito_config_resource.id
-  http_method = aws_api_gateway_method.cognito_config_options.http_method
-  status_code = aws_api_gateway_method_response.cognito_config_options_response.status_code
-
-  response_parameters = {
-    "method.response.header.Access-Control-Allow-Origin"  = "'*'"
-    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
-    "method.response.header.Access-Control-Allow-Methods" = "'GET,OPTIONS'"
-  }
-
-  depends_on = [aws_api_gateway_integration.cognito_config_cors_integration]
-}
 
 # Lambda permissions for API Gateway
 resource "aws_lambda_permission" "api_gateway_lambda" {
@@ -226,25 +147,15 @@ resource "aws_lambda_permission" "api_gateway_lambda" {
   source_arn    = "${aws_api_gateway_rest_api.security_hub_api.execution_arn}/*/*"
 }
 
-resource "aws_lambda_permission" "api_gateway_cognito_config_lambda" {
-  statement_id  = "AllowExecutionFromAPIGatewayCognitoConfig"
-  action        = "lambda:InvokeFunction"
-  function_name = var.cognito_config_function_name
-  principal     = "apigateway.amazonaws.com"
-  source_arn    = "${aws_api_gateway_rest_api.security_hub_api.execution_arn}/*/*"
-}
+
 
 # API Gateway Deployment
 resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
   depends_on = [
     aws_api_gateway_method.findings_get,
     aws_api_gateway_method.findings_options,
-    aws_api_gateway_method.cognito_config_get,
-    aws_api_gateway_method.cognito_config_options,
     aws_api_gateway_integration.findings_lambda_integration,
     aws_api_gateway_integration.findings_cors_integration,
-    aws_api_gateway_integration.cognito_config_lambda_integration,
-    aws_api_gateway_integration.cognito_config_cors_integration,
   ]
 
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
@@ -252,15 +163,10 @@ resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
   triggers = {
     redeployment = sha1(jsonencode([
       aws_api_gateway_resource.findings_resource.id,
-      aws_api_gateway_resource.cognito_config_resource.id,
       aws_api_gateway_method.findings_get.id,
       aws_api_gateway_method.findings_options.id,
-      aws_api_gateway_method.cognito_config_get.id,
-      aws_api_gateway_method.cognito_config_options.id,
       aws_api_gateway_integration.findings_lambda_integration.id,
       aws_api_gateway_integration.findings_cors_integration.id,
-      aws_api_gateway_integration.cognito_config_lambda_integration.id,
-      aws_api_gateway_integration.cognito_config_cors_integration.id,
     ]))
   }
 
@@ -393,48 +299,3 @@ resource "aws_api_gateway_account" "api_gateway_account" {
   cloudwatch_role_arn = aws_iam_role.api_gateway_cloudwatch_role.arn
 }
 
-# API Key for SOC operators to access Cognito configuration
-resource "aws_api_gateway_api_key" "sechub_cognito_config_key" {
-  name        = "${var.project_name}-sechub-cognito-config-key"
-  description = "API Key for SOC operators to access Cognito configuration endpoint"
-  enabled     = true
-
-  tags = {
-    Name        = "${var.project_name}-sechub-api-key"
-    Environment = var.environment
-    Purpose     = "SOC Cognito Config Access"
-  }
-}
-
-# Usage plan for SOC Cognito config access
-resource "aws_api_gateway_usage_plan" "sechub_cognito_config_plan" {
-  name        = "${var.project_name}-sechub-cognito-config-plan"
-  description = "Usage plan for SOC operators to access Cognito configuration"
-
-  api_stages {
-    api_id = aws_api_gateway_rest_api.security_hub_api.id
-    stage  = aws_api_gateway_stage.security_hub_api_stage.stage_name
-  }
-
-  throttle_settings {
-    rate_limit  = 100
-    burst_limit = 200
-  }
-
-  quota_settings {
-    limit  = 1000
-    period = "DAY"
-  }
-
-  tags = {
-    Name        = "${var.project_name}-sechub-usage-plan"
-    Environment = var.environment
-  }
-}
-
-# Associate API key with usage plan
-resource "aws_api_gateway_usage_plan_key" "sechub_cognito_config_key_association" {
-  key_id        = aws_api_gateway_api_key.sechub_cognito_config_key.id
-  key_type      = "API_KEY"
-  usage_plan_id = aws_api_gateway_usage_plan.sechub_cognito_config_plan.id
-}

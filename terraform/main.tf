@@ -65,16 +65,13 @@ module "lambda" {
 module "api_gateway" {
   source = "./modules/api-gateway"
   
-  project_name                        = var.project_name
-  environment                        = var.environment
-  lambda_function_arn                = module.lambda.function_arn
-  lambda_function_name               = module.lambda.function_name
-  lambda_function_invoke_arn         = module.lambda.function_invoke_arn
-  cognito_config_function_arn        = module.lambda.cognito_config_function_arn
-  cognito_config_function_name       = module.lambda.cognito_config_function_name
-  cognito_config_function_invoke_arn = module.lambda.cognito_config_function_invoke_arn
-  cognito_user_pool_arn              = var.cognito_user_pool_arn
-  cognito_client_id                  = var.cognito_client_id
+  project_name               = var.project_name
+  environment               = var.environment
+  lambda_function_arn       = module.lambda.function_arn
+  lambda_function_name      = module.lambda.function_name
+  lambda_function_invoke_arn = module.lambda.function_invoke_arn
+  cognito_user_pool_arn     = var.cognito_user_pool_arn
+  cognito_client_id         = var.cognito_client_id
 }
 
 module "route53" {
