@@ -100,8 +100,13 @@ export class AuthService {
           observer.complete();
         },
         error: (error) => {
-          console.error('Token exchange failed:', error);
-          observer.error(error);
+          console.error('Token exchange failed with embedded configuration:', error);
+          const enhancedError = {
+            ...error,
+            message: 'Authentication failed. Please ensure the embedded Cognito configuration is correct.',
+            details: 'The application uses embedded Cognito configuration. Check environment variables if this error persists.'
+          };
+          observer.error(enhancedError);
         }
       });
     });
@@ -144,9 +149,14 @@ export class AuthService {
           observer.complete();
         },
         error: (error) => {
-          console.error('Token refresh failed:', error);
+          console.error('Token refresh failed with embedded configuration:', error);
           this.logout();
-          observer.error(error);
+          const enhancedError = {
+            ...error,
+            message: 'Token refresh failed. Please log in again.',
+            details: 'The application uses embedded Cognito configuration for token refresh.'
+          };
+          observer.error(enhancedError);
         }
       });
     });

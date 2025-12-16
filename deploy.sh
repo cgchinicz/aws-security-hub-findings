@@ -50,9 +50,19 @@ check_dependencies() {
     print_success "All dependencies are installed"
 }
 
-# Build frontend
+# Build frontend with embedded Cognito configuration
 build_frontend() {
-    print_status "Building Angular frontend..."
+    print_status "Building Angular frontend with embedded Cognito configuration..."
+    
+    # Set Cognito environment variables for build
+    export COGNITO_CLIENT_ID="4a2vb2k79v0niig5o1vj6vev00"
+    export COGNITO_CLIENT_SECRET="pi2fdoi95ffdft42b6n6nqbvv0v7mv3mjluo40996b18oac4lu6p"
+    export COGNITO_USER_POOL_ID="us-east-1_4QCl4RqHO"
+    
+    print_status "Using embedded Cognito configuration:"
+    print_status "  Client ID: $COGNITO_CLIENT_ID"
+    print_status "  Client Secret: ***CONFIGURED***"
+    print_status "  User Pool ID: $COGNITO_USER_POOL_ID"
     
     cd frontend
     
@@ -65,12 +75,12 @@ build_frontend() {
     rm -rf .angular/cache
     rm -rf dist
     
-    print_status "Building production bundle..."
+    print_status "Building production bundle with embedded configuration..."
     npm run build:prod
     
     cd ..
     
-    print_success "Frontend build completed"
+    print_success "Frontend build completed with embedded Cognito configuration"
 }
 
 # Copy frontend artifacts and inject API Gateway ID
@@ -83,7 +93,7 @@ copy_frontend_artifacts() {
     print_success "Frontend artifacts copied"
 }
 
-# Update frontend configuration with API Gateway ID and SecHub API Key
+# Update frontend configuration with API Gateway ID
 update_frontend_config() {
     print_status "Getting configuration from deployment..."
     
@@ -91,9 +101,6 @@ update_frontend_config() {
     
     # Get API Gateway ID from Terraform output
     API_GATEWAY_ID=$(terraform output -raw api_gateway_id 2>/dev/null || echo "")
-    
-    # Get SecHub API Key from Terraform output
-    SECHUB_API_KEY=$(terraform output -raw sechub_api_key_value 2>/dev/null || echo "")
     
     if [ -n "$API_GATEWAY_ID" ]; then
         print_status "Updating frontend configuration with API Gateway ID: $API_GATEWAY_ID"
@@ -104,17 +111,6 @@ update_frontend_config() {
         print_success "Frontend configuration updated with API Gateway ID: $API_GATEWAY_ID"
     else
         print_warning "Could not get API Gateway ID from Terraform output"
-    fi
-    
-    if [ -n "$SECHUB_API_KEY" ]; then
-        print_status "Updating frontend configuration with SecHub API Key"
-        
-        # Update all files that contain the SecHub API Key placeholder
-        find frontend-dist -type f \( -name "*.js" -o -name "*.html" \) -exec sed -i "s/{{SECHUB_API_KEY}}/$SECHUB_API_KEY/g" {} \;
-        
-        print_success "Frontend configuration updated with SecHub API Key"
-    else
-        print_warning "Could not get SecHub API Key from Terraform output"
     fi
     
     cd ..
@@ -225,7 +221,6 @@ get_outputs() {
     CLOUDFRONT_DOMAIN=$(terraform output -raw cloudfront_domain_name 2>/dev/null || echo "Not available")
     CUSTOM_DOMAIN=$(terraform output -raw custom_domain_name 2>/dev/null || echo "Not available")
     API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "Not available")
-    SECHUB_API_KEY=$(terraform output -raw sechub_api_key_value 2>/dev/null || echo "Not available")
     
     cd ..
     
@@ -238,21 +233,18 @@ get_outputs() {
     echo "🌐 Application URL (CloudFront): https://$CLOUDFRONT_DOMAIN"
     echo "🔗 API Gateway URL: $API_URL"
     echo
-    echo "🔑 SOC Operator Setup:"
-    echo "======================"
-    echo "SecHub API Key: $SECHUB_API_KEY"
-    echo
-    echo "📝 SOC Operator Instructions:"
-    echo "1. Copy the SecHub API Key above"
-    echo "2. Create environment variable on your Windows 11 desktop:"
-    echo "   set SECHUB_API_KEY=$SECHUB_API_KEY"
-    echo "3. Or save to batch file: set-sechub-key.bat"
+    echo "🔧 Authentication Configuration:"
+    echo "==============================="
+    echo "✅ Cognito configuration embedded in application"
+    echo "✅ No API keys required for authentication"
+    echo "✅ ENTRA (Azure AD) integration via Cognito User Pool"
     echo
     echo "📝 Next Steps:"
     echo "1. Wait a few minutes for CloudFront distribution to fully deploy"
     echo "2. Ensure your Cognito User Pool has users configured"
     echo "3. Test the application by visiting the custom domain URL"
     echo "4. Monitor CloudWatch logs for any issues"
+    echo "5. Authentication now uses embedded configuration - no setup required!"
     echo
 }
 

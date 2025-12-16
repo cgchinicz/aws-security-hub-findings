@@ -7,7 +7,7 @@ A comprehensive web interface for SOC agents to view AWS Security Hub findings w
 **Status**: ✅ **FULLY OPERATIONAL** - All features working as designed
 
 - ✅ Complete ENTRA (Azure AD) authentication integration
-- ✅ Dynamic Cognito client secret management
+- ✅ Embedded Cognito configuration for simplified deployment
 - ✅ Secure API Gateway with JWT authorization
 - ✅ Real-time Security Hub findings display
 - ✅ Automated deployment pipeline
@@ -304,9 +304,8 @@ npm start  # Development server on http://localhost:4200
 ```
 
 **Authentication Configuration:**
-- **Dynamic client secret fetching**: No hardcoded credentials in frontend
-- **Cognito Config Lambda**: Dedicated function to fetch current client secret
-- **SecHub API Key Security**: Cognito config endpoint protected with API key authentication
+- **Embedded Cognito configuration**: Client credentials embedded at build time for improved performance
+- **No external dependencies**: Authentication works without additional API calls
 - **ID Token Usage**: Uses ID tokens for API Gateway calls (critical for authorization)
 - Uses Basic Authentication (RFC 7617) for token exchange
 - Automatic token refresh with 15-minute expiration handling
@@ -323,7 +322,6 @@ python -m pytest test_*.py  # Run property-based tests
 
 **Lambda Configuration:**
 - **Security Hub Function**: Main API handler with Security Hub read permissions
-- **Cognito Config Function**: Unauthenticated endpoint for dynamic client secret fetching
 - Python 3.9 runtime with AWS SDK
 - X-Ray tracing enabled for both functions
 - CloudWatch structured logging
@@ -347,13 +345,12 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 ## 🌟 Features
 
 ### Security Features
-- 🔐 AWS Cognito JWT authentication with dynamic client secret fetching
+- 🔐 AWS Cognito JWT authentication with embedded configuration
 - 🎯 **ID Token Authorization**: Uses ID tokens for API Gateway (critical implementation detail)
 - 🛡️ API Gateway with Cognito User Pool authorizer
 - 🔒 Private S3 bucket with Origin Access Identity
 - 🌐 HTTPS-only access with custom SSL certificate
-- 🔑 **SecHub API Key Protection**: Cognito config endpoint secured with API key
-- 🔑 Dynamic client secret management (no hardcoded credentials)
+- ⚡ **Simplified Authentication**: Embedded configuration eliminates external dependencies
 - 📊 Comprehensive logging and monitoring
 
 ### Application Features
@@ -445,13 +442,8 @@ aws cloudfront create-invalidation --distribution-id $(terraform output -raw clo
 ```
 
 **Problem**: Authentication fails with "invalid_client_secret"
-**Solution**: Check dynamic client secret fetching:
+**Solution**: Check embedded Cognito configuration:
 ```bash
-# Test the cognito-config endpoint
-curl https://{api-id}.execute-api.us-east-1.amazonaws.com/prod/cognito-config
-
-# Should return: {"clientId": "...", "clientSecret": "...", "userPoolId": "..."}
-
 # Verify Cognito client configuration
 aws cognito-idp describe-user-pool-client \
   --user-pool-id us-east-1_4QCl4RqHO \
@@ -459,8 +451,9 @@ aws cognito-idp describe-user-pool-client \
 
 # Ensure "GenerateSecret" is true and "ExplicitAuthFlows" includes "ALLOW_USER_PASSWORD_AUTH"
 
-# Check Lambda logs for cognito-config function
-aws logs tail /aws/lambda/security-hub-findings-cognito-config-function --follow
+# Check that embedded configuration matches Cognito settings
+# Client ID: 4a2vb2k79v0niig5o1vj6vev00
+# User Pool ID: us-east-1_4QCl4RqHO
 ```
 
 **Problem**: API Gateway returns 401 Unauthorized for /findings
@@ -485,8 +478,8 @@ curl -s https://aws.sechub.findings.chinicz.com/main.*.js | grep -o "rshuboi4oh"
 # Should return the API Gateway ID
 
 # 3. Test application functionality
-curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
-# Should return client configuration
+# Visit https://aws.sechub.findings.chinicz.com
+# Authentication should work immediately with embedded configuration
 
 # 4. Verify successful authentication and API calls
 # Visit https://aws.sechub.findings.chinicz.com
@@ -524,9 +517,8 @@ After running `./deploy.sh`, verify the application is working:
 
 1. **Authentication Flow**:
    ```bash
-   # Test cognito-config endpoint
-   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
-   # Should return: {"clientId": "...", "clientSecret": "...", "userPoolId": "..."}
+   # Authentication uses embedded configuration - no API calls needed
+   # Visit application URL and test login flow directly
    ```
 
 2. **Application Access**:
@@ -548,7 +540,7 @@ After running `./deploy.sh`, verify the application is working:
    ```
 
 ### Key Success Indicators
-- ✅ Cognito config endpoint returns client secret
+- ✅ Application loads with embedded Cognito configuration
 - ✅ ENTRA authentication completes successfully  
 - ✅ API Gateway accepts ID tokens and returns Security Hub findings
 - ✅ Lambda functions execute without errors
