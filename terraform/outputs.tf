@@ -38,13 +38,3 @@ output "api_gateway_id" {
   value       = module.api_gateway.api_id
 }
 
-output "sechub_api_key_id" {
-  description = "ID of the SecHub API key for Cognito config access"
-  value       = module.api_gateway.sechub_api_key_id
-}
-
-output "sechub_api_key_value" {
-  description = "Value of the SecHub API key for Cognito config access"
-  value       = module.api_gateway.sechub_api_key_value
-  sensitive   = true
-}

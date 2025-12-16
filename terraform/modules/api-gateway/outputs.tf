@@ -18,15 +18,6 @@ output "api_execution_arn" {
   value       = aws_api_gateway_rest_api.security_hub_api.execution_arn
 }
 
-output "sechub_api_key_id" {
-  description = "ID of the SecHub API key for Cognito config access"
-  value       = aws_api_gateway_api_key.sechub_cognito_config_key.id
-}
 
-output "sechub_api_key_value" {
-  description = "Value of the SecHub API key for Cognito config access"
-  value       = aws_api_gateway_api_key.sechub_cognito_config_key.value
-  sensitive   = true
-}
 
 data "aws_region" "current" {}
