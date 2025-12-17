@@ -290,14 +290,48 @@ class SecurityHubProcessor:
             return ''
         
         try:
-            # Handle different timestamp formats
-            if timestamp.endswith('Z'):
-                dt = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
-            elif '+' in timestamp or timestamp.endswith('00'):
-                dt = datetime.fromisoformat(timestamp)
+            # Handle different timestamp formats and precision issues
+            timestamp_str = str(timestamp)
+            
+            # Handle high-precision timestamps by truncating to microseconds
+            if timestamp_str.endswith('Z'):
+                # Remove 'Z' and handle precision
+                base_timestamp = timestamp_str[:-1]
+                if '.' in base_timestamp:
+                    date_part, fraction_part = base_timestamp.split('.')
+                    # Truncate to 6 digits (microseconds) if longer
+                    if len(fraction_part) > 6:
+                        fraction_part = fraction_part[:6]
+                    base_timestamp = f"{date_part}.{fraction_part}"
+                
+                # Add timezone info
+                timestamp_str = base_timestamp + '+00:00'
+            elif '+' in timestamp_str:
+                # Handle timezone-aware timestamps with high precision
+                if '.' in timestamp_str:
+                    parts = timestamp_str.split('+')
+                    if len(parts) == 2:
+                        date_part = parts[0]
+                        tz_part = parts[1]
+                        if '.' in date_part:
+                            date_base, fraction_part = date_part.split('.')
+                            # Truncate to 6 digits (microseconds) if longer
+                            if len(fraction_part) > 6:
+                                fraction_part = fraction_part[:6]
+                            timestamp_str = f"{date_base}.{fraction_part}+{tz_part}"
             else:
-                # Assume UTC if no timezone info
-                dt = datetime.fromisoformat(timestamp + '+00:00')
+                # Handle timestamps without timezone info
+                if '.' in timestamp_str:
+                    date_part, fraction_part = timestamp_str.split('.')
+                    # Truncate to 6 digits (microseconds) if longer
+                    if len(fraction_part) > 6:
+                        fraction_part = fraction_part[:6]
+                    timestamp_str = f"{date_part}.{fraction_part}+00:00"
+                else:
+                    timestamp_str = timestamp_str + '+00:00'
+            
+            # Parse the cleaned timestamp
+            dt = datetime.fromisoformat(timestamp_str)
             
             now = datetime.utcnow().replace(tzinfo=dt.tzinfo)
             diff = now - dt
@@ -325,7 +359,14 @@ class SecurityHubProcessor:
                 
         except Exception as e:
             logger.warning(f"Error formatting timestamp {timestamp}: {str(e)}")
-            return timestamp
+            # Return a simplified version of the timestamp as fallback
+            try:
+                # Try to extract just the date part
+                if isinstance(timestamp, str) and len(timestamp) >= 10:
+                    return timestamp[:10]  # Return YYYY-MM-DD
+                return str(timestamp)
+            except:
+                return 'Unknown date'
     
     def build_filters(self, query_params: Dict[str, str]) -> Dict[str, Any]:
         """Build Security Hub API filters from query parameters."""
