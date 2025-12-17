@@ -23,7 +23,7 @@ resource "aws_iam_role" "lambda_role" {
 
 # IAM policy for Security Hub access
 resource "aws_iam_policy" "lambda_security_hub_policy" {
-  name        = "${var.project_name}-lambda-security-hub-policy"
+  name        = "${var.project_name}-lambda-security-hub-policy-v2"
   description = "Policy for Lambda to access Security Hub"
 
   policy = jsonencode({
