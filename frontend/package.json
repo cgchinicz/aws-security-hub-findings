@@ -5,7 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "node scripts/build-with-env.js",
-    "build:prod": "node scripts/build-with-env.js --production",
+    "build:prod": "ng build --configuration production",
     "build:legacy": "ng build",
     "build:legacy:prod": "ng build --configuration production",
     "test": "ng test",
