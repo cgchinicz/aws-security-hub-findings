@@ -204,6 +204,21 @@ export class FindingsService {
   }
 
   /**
+   * Update workflow status for a finding
+   */
+  updateWorkflowStatus(findingId: string, workflowStatus: string): Observable<any> {
+    const body = { findingId, workflowStatus };
+    return this.http.put(`${environment.apiUrl}/findings`, body)
+      .pipe(
+        catchError(error => {
+          console.error('Error updating workflow status:', error);
+          this.errorSubject.next(this.getErrorMessage(error));
+          throw error;
+        })
+      );
+  }
+
+  /**
    * Get unique values for filter options
    */
   getFilterOptions(): Observable<{
@@ -252,6 +267,8 @@ export class FindingsService {
       complianceStatuses
     };
   }
+
+
 
   private getErrorMessage(error: any): string {
     if (error.error?.message) {

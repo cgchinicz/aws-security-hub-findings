@@ -22,6 +22,8 @@ resource "aws_api_gateway_resource" "findings_resource" {
 
 
 
+
+
 # Cognito User Pool Authorizer
 resource "aws_api_gateway_authorizer" "cognito_authorizer" {
   name          = "${var.project_name}-cognito-authorizer"
@@ -57,6 +59,15 @@ resource "aws_api_gateway_method" "findings_options" {
   authorization = "NONE"
 }
 
+# PUT method for /findings (handles workflow-status updates via path parsing)
+resource "aws_api_gateway_method" "findings_put" {
+  rest_api_id   = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id   = aws_api_gateway_resource.findings_resource.id
+  http_method   = "PUT"
+  authorization = "COGNITO_USER_POOLS"
+  authorizer_id = aws_api_gateway_authorizer.cognito_authorizer.id
+}
+
 
 
 
@@ -84,6 +95,17 @@ resource "aws_api_gateway_integration" "findings_cors_integration" {
       statusCode = 200
     })
   }
+}
+
+# Lambda integration for PUT method
+resource "aws_api_gateway_integration" "findings_put_lambda_integration" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.findings_resource.id
+  http_method = aws_api_gateway_method.findings_put.http_method
+
+  integration_http_method = "POST"
+  type                   = "AWS_PROXY"
+  uri                    = var.lambda_function_invoke_arn
 }
 
 
@@ -118,6 +140,20 @@ resource "aws_api_gateway_method_response" "findings_options_response" {
   }
 }
 
+# Method response for PUT
+resource "aws_api_gateway_method_response" "findings_put_response" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.findings_resource.id
+  http_method = aws_api_gateway_method.findings_put.http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+  }
+}
+
 # Integration response for OPTIONS (CORS)
 resource "aws_api_gateway_integration_response" "findings_cors_integration_response" {
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
@@ -128,11 +164,13 @@ resource "aws_api_gateway_integration_response" "findings_cors_integration_respo
   response_parameters = {
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
     "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
-    "method.response.header.Access-Control-Allow-Methods" = "'GET,OPTIONS'"
+    "method.response.header.Access-Control-Allow-Methods" = "'GET,PUT,OPTIONS'"
   }
 
   depends_on = [aws_api_gateway_integration.findings_cors_integration]
 }
+
+
 
 
 
@@ -154,8 +192,10 @@ resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
   depends_on = [
     aws_api_gateway_method.findings_get,
     aws_api_gateway_method.findings_options,
+    aws_api_gateway_method.findings_put,
     aws_api_gateway_integration.findings_lambda_integration,
     aws_api_gateway_integration.findings_cors_integration,
+    aws_api_gateway_integration.findings_put_lambda_integration,
   ]
 
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
@@ -165,8 +205,10 @@ resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
       aws_api_gateway_resource.findings_resource.id,
       aws_api_gateway_method.findings_get.id,
       aws_api_gateway_method.findings_options.id,
+      aws_api_gateway_method.findings_put.id,
       aws_api_gateway_integration.findings_lambda_integration.id,
       aws_api_gateway_integration.findings_cors_integration.id,
+      aws_api_gateway_integration.findings_put_lambda_integration.id,
     ]))
   }
 

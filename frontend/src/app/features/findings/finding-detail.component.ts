@@ -6,6 +6,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { FindingsService, SecurityHubFinding } from '../../core/services/findings.service';
 import { Observable } from 'rxjs';
 
@@ -18,7 +20,9 @@ import { Observable } from 'rxjs';
     MatButtonModule,
     MatIconModule,
     MatChipsModule,
-    MatProgressSpinnerModule
+    MatProgressSpinnerModule,
+    MatMenuModule,
+    MatSnackBarModule
   ],
   template: `
     <div class="detail-container" *ngIf="finding$ | async as finding; else loadingTemplate">
@@ -34,6 +38,35 @@ import { Observable } from 'rxjs';
           <mat-card-title>{{ finding.Title }}</mat-card-title>
           <mat-card-subtitle>Finding ID: {{ finding.Id }}</mat-card-subtitle>
         </mat-card-header>
+
+        <mat-card-actions>
+          <button mat-raised-button color="primary" [matMenuTriggerFor]="workflowMenu">
+            <mat-icon>edit</mat-icon>
+            Update Workflow Status
+          </button>
+          <mat-menu #workflowMenu="matMenu">
+            <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'NEW')" 
+                    [disabled]="finding.WorkflowStatus === 'NEW'">
+              <mat-icon>fiber_new</mat-icon>
+              <span>New</span>
+            </button>
+            <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'NOTIFIED')"
+                    [disabled]="finding.WorkflowStatus === 'NOTIFIED'">
+              <mat-icon>notifications</mat-icon>
+              <span>Notified</span>
+            </button>
+            <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'SUPPRESSED')"
+                    [disabled]="finding.WorkflowStatus === 'SUPPRESSED'">
+              <mat-icon>visibility_off</mat-icon>
+              <span>Suppressed</span>
+            </button>
+            <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'RESOLVED')"
+                    [disabled]="finding.WorkflowStatus === 'RESOLVED'">
+              <mat-icon>check_circle</mat-icon>
+              <span>Resolved</span>
+            </button>
+          </mat-menu>
+        </mat-card-actions>
 
         <mat-card-content>
           <div class="finding-details">
@@ -346,7 +379,8 @@ export class FindingDetailComponent implements OnInit {
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private findingsService: FindingsService
+    private findingsService: FindingsService,
+    private snackBar: MatSnackBar
   ) {
     this.finding$ = new Observable();
   }
@@ -364,5 +398,35 @@ export class FindingDetailComponent implements OnInit {
 
   openRemediationUrl(url: string): void {
     window.open(url, '_blank');
+  }
+
+  updateWorkflowStatus(findingId: string, newStatus: string): void {
+    this.findingsService.updateWorkflowStatus(findingId, newStatus).subscribe({
+      next: (response) => {
+        if (response.success) {
+          this.snackBar.open(
+            `Workflow status updated to ${newStatus}`, 
+            'Close', 
+            { duration: 3000, panelClass: ['success-snackbar'] }
+          );
+          // Refresh the finding data
+          this.ngOnInit();
+        } else {
+          this.snackBar.open(
+            response.error || 'Failed to update workflow status', 
+            'Close', 
+            { duration: 5000, panelClass: ['error-snackbar'] }
+          );
+        }
+      },
+      error: (error) => {
+        console.error('Error updating workflow status:', error);
+        this.snackBar.open(
+          'Failed to update workflow status', 
+          'Close', 
+          { duration: 5000, panelClass: ['error-snackbar'] }
+        );
+      }
+    });
   }
 }

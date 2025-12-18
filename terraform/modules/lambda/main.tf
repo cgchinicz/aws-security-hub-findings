@@ -35,7 +35,8 @@ resource "aws_iam_policy" "lambda_security_hub_policy" {
           "securityhub:GetFindings",
           "securityhub:DescribeHub",
           "securityhub:GetInsightResults",
-          "securityhub:GetInsights"
+          "securityhub:GetInsights",
+          "securityhub:BatchUpdateFindings"
         ]
         Resource = "*"
       }

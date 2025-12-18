@@ -25,6 +25,9 @@ class SecurityHubProcessor:
             'CRITICAL': 4
         }
         self.security_hub = boto3.client('securityhub')
+        
+        # Valid workflow status values
+        self.valid_workflow_statuses = ['NEW', 'NOTIFIED', 'SUPPRESSED', 'RESOLVED']
     
     def get_findings(self, query_params: Dict[str, str]) -> Dict[str, Any]:
         """
@@ -460,3 +463,132 @@ class SecurityHubProcessor:
                 validated[param] = query_params[param]
         
         return validated
+    
+    def update_workflow_status(self, finding_id: str, workflow_status: str) -> Dict[str, Any]:
+        """
+        Update the workflow status of a Security Hub finding.
+        
+        Args:
+            finding_id: The ID of the finding to update
+            workflow_status: New workflow status (NEW, NOTIFIED, SUPPRESSED, RESOLVED)
+            
+        Returns:
+            Dictionary containing success status and message
+        """
+        try:
+            # Validate workflow status
+            if workflow_status.upper() not in self.valid_workflow_statuses:
+                return {
+                    'success': False,
+                    'error': f'Invalid workflow status. Must be one of: {", ".join(self.valid_workflow_statuses)}'
+                }
+            
+            # Validate finding ID format
+            if not finding_id or not isinstance(finding_id, str):
+                return {
+                    'success': False,
+                    'error': 'Finding ID is required and must be a string'
+                }
+            
+            logger.info(f"Updating workflow status for finding {finding_id} to {workflow_status.upper()}")
+            
+            # Call Security Hub API to update workflow status
+            response = self.security_hub.batch_update_findings(
+                FindingIdentifiers=[
+                    {
+                        'Id': finding_id,
+                        'ProductArn': self._extract_product_arn_from_finding_id(finding_id)
+                    }
+                ],
+                Workflow={
+                    'Status': workflow_status.upper()
+                }
+            )
+            
+            # Check if update was successful
+            processed_findings = response.get('ProcessedFindings', [])
+            unprocessed_findings = response.get('UnprocessedFindings', [])
+            
+            if unprocessed_findings:
+                error_msg = unprocessed_findings[0].get('ErrorMessage', 'Unknown error')
+                logger.error(f"Failed to update finding {finding_id}: {error_msg}")
+                return {
+                    'success': False,
+                    'error': f'Failed to update finding: {error_msg}'
+                }
+            
+            if processed_findings:
+                logger.info(f"Successfully updated workflow status for finding {finding_id}")
+                return {
+                    'success': True,
+                    'message': f'Workflow status updated to {workflow_status.upper()}',
+                    'findingId': finding_id,
+                    'newStatus': workflow_status.upper()
+                }
+            
+            return {
+                'success': False,
+                'error': 'No findings were processed'
+            }
+            
+        except ClientError as e:
+            error_code = e.response['Error']['Code']
+            error_message = e.response['Error']['Message']
+            
+            logger.error(f"AWS Security Hub error updating finding {finding_id}: {error_code} - {error_message}")
+            
+            return {
+                'success': False,
+                'error': f'Security Hub API error: {error_message}'
+            }
+            
+        except Exception as e:
+            logger.error(f"Unexpected error updating finding {finding_id}: {str(e)}")
+            
+            return {
+                'success': False,
+                'error': f'Internal error: {str(e)}'
+            }
+    
+    def _extract_product_arn_from_finding_id(self, finding_id: str) -> str:
+        """
+        Extract product ARN from finding ID.
+        Security Hub finding IDs contain the product ARN as part of their structure.
+        """
+        try:
+            # Finding IDs typically have format: arn:aws:securityhub:region:account:subscription/product/finding-id
+            # We need to extract the product ARN part
+            if finding_id.startswith('arn:aws:securityhub:'):
+                parts = finding_id.split('/')
+                if len(parts) >= 3:
+                    # Reconstruct product ARN from finding ID
+                    base_parts = parts[0].split(':')
+                    if len(base_parts) >= 6:
+                        region = base_parts[3]
+                        account = base_parts[4]
+                        product_name = parts[1]
+                        
+                        # Construct product ARN
+                        product_arn = f"arn:aws:securityhub:{region}:{account}:product/{product_name}"
+                        return product_arn
+            
+            # Fallback: try to get product ARN by fetching the finding
+            logger.warning(f"Could not extract product ARN from finding ID {finding_id}, attempting to fetch finding details")
+            
+            response = self.security_hub.get_findings(
+                Filters={
+                    'Id': [{'Value': finding_id, 'Comparison': 'EQUALS'}]
+                },
+                MaxResults=1
+            )
+            
+            findings = response.get('Findings', [])
+            if findings:
+                return findings[0].get('ProductArn', '')
+            
+            logger.error(f"Could not determine product ARN for finding {finding_id}")
+            return ''
+            
+        except Exception as e:
+            logger.error(f"Error extracting product ARN from finding ID {finding_id}: {str(e)}")
+            return ''

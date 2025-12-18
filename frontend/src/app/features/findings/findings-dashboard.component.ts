@@ -7,6 +7,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { FindingsService, SecurityHubFinding } from '../../core/services/findings.service';
 import { Observable } from 'rxjs';
@@ -22,7 +24,9 @@ import { Observable } from 'rxjs';
     MatIconModule,
     MatChipsModule,
     MatProgressSpinnerModule,
-    MatSnackBarModule
+    MatSnackBarModule,
+    MatMenuModule,
+    MatTooltipModule
   ],
   template: `
     <div class="dashboard-container">
@@ -88,10 +92,35 @@ import { Observable } from 'rxjs';
             <!-- Actions Column -->
             <ng-container matColumnDef="actions">
               <th mat-header-cell *matHeaderCellDef>Actions</th>
-              <td mat-cell *matCellDef="let finding">
+              <td mat-cell *matCellDef="let finding" class="actions-cell">
                 <button mat-icon-button (click)="viewFinding(finding.Id)" matTooltip="View Details">
                   <mat-icon>visibility</mat-icon>
                 </button>
+                <button mat-icon-button [matMenuTriggerFor]="workflowMenu" matTooltip="Update Workflow Status">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <mat-menu #workflowMenu="matMenu">
+                  <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'NEW')" 
+                          [disabled]="finding.WorkflowStatus === 'NEW'">
+                    <mat-icon>fiber_new</mat-icon>
+                    <span>New</span>
+                  </button>
+                  <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'NOTIFIED')"
+                          [disabled]="finding.WorkflowStatus === 'NOTIFIED'">
+                    <mat-icon>notifications</mat-icon>
+                    <span>Notified</span>
+                  </button>
+                  <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'SUPPRESSED')"
+                          [disabled]="finding.WorkflowStatus === 'SUPPRESSED'">
+                    <mat-icon>visibility_off</mat-icon>
+                    <span>Suppressed</span>
+                  </button>
+                  <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'RESOLVED')"
+                          [disabled]="finding.WorkflowStatus === 'RESOLVED'">
+                    <mat-icon>check_circle</mat-icon>
+                    <span>Resolved</span>
+                  </button>
+                </mat-menu>
               </td>
             </ng-container>
 
@@ -250,6 +279,14 @@ import { Observable } from 'rxjs';
       display: inline-block;
       margin: 16px 0;
     }
+
+    .actions-cell {
+      white-space: nowrap;
+    }
+
+    .actions-cell button {
+      margin-right: 4px;
+    }
   `]
 })
 export class FindingsDashboardComponent implements OnInit, OnDestroy {
@@ -295,5 +332,35 @@ export class FindingsDashboardComponent implements OnInit, OnDestroy {
 
   viewFinding(id: string): void {
     this.router.navigate(['/findings', id]);
+  }
+
+  updateWorkflowStatus(findingId: string, newStatus: string): void {
+    this.findingsService.updateWorkflowStatus(findingId, newStatus).subscribe({
+      next: (response) => {
+        if (response.success) {
+          this.snackBar.open(
+            `Workflow status updated to ${newStatus}`, 
+            'Close', 
+            { duration: 3000, panelClass: ['success-snackbar'] }
+          );
+          // Refresh findings to show updated status
+          this.refreshFindings();
+        } else {
+          this.snackBar.open(
+            response.error || 'Failed to update workflow status', 
+            'Close', 
+            { duration: 5000, panelClass: ['error-snackbar'] }
+          );
+        }
+      },
+      error: (error) => {
+        console.error('Error updating workflow status:', error);
+        this.snackBar.open(
+          'Failed to update workflow status', 
+          'Close', 
+          { duration: 5000, panelClass: ['error-snackbar'] }
+        );
+      }
+    });
   }
 }
