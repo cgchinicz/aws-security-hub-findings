@@ -48,6 +48,10 @@ import { Observable } from 'rxjs';
             <mat-icon>open_in_new</mat-icon>
             View in AWS Console
           </button>
+          <button mat-raised-button (click)="downloadFindingAsJson(finding)">
+            <mat-icon>download</mat-icon>
+            Download JSON
+          </button>
           <mat-menu #workflowMenu="matMenu">
             <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'NEW')" 
                     [disabled]="finding.WorkflowStatus === 'NEW'">
@@ -854,5 +858,55 @@ export class FindingDetailComponent implements OnInit {
               .replace(/Action/g, '\nAction')
               .replace(/Principal/g, '\nPrincipal')
               .replace(/Type/g, '\nType');
+  }
+
+  downloadFindingAsJson(finding: SecurityHubFinding): void {
+    try {
+      // Create a clean JSON object with all finding details
+      const findingData = {
+        ...finding,
+        // Add metadata about the download
+        downloadedAt: new Date().toISOString(),
+        downloadedBy: 'Security Hub Findings App'
+      };
+
+      // Convert to JSON string with proper formatting
+      const jsonString = JSON.stringify(findingData, null, 2);
+      
+      // Create blob and download
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      
+      // Create download link
+      const link = document.createElement('a');
+      link.href = url;
+      
+      // Generate filename with finding ID and timestamp
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const findingIdShort = finding.Id.split('/').pop() || 'finding';
+      link.download = `security-hub-finding-${findingIdShort}-${timestamp}.json`;
+      
+      // Trigger download
+      document.body.appendChild(link);
+      link.click();
+      
+      // Cleanup
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      // Show success message
+      this.snackBar.open(
+        'Finding details downloaded successfully', 
+        'Close', 
+        { duration: 3000, panelClass: ['success-snackbar'] }
+      );
+    } catch (error) {
+      console.error('Error downloading finding as JSON:', error);
+      this.snackBar.open(
+        'Failed to download finding details', 
+        'Close', 
+        { duration: 5000, panelClass: ['error-snackbar'] }
+      );
+    }
   }
 }
