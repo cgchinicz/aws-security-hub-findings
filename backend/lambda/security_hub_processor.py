@@ -70,12 +70,18 @@ class SecurityHubProcessor:
             raw_findings = response.get('Findings', [])
             processed_findings = self.process_findings(raw_findings)
             
+            logger.info(f"Processed {len(processed_findings)} findings successfully")
+            
             # Build response
             result = {
                 'findings': processed_findings,
                 'count': len(processed_findings),
-                'totalCount': len(processed_findings)  # Note: Security Hub doesn't provide total count
+                'totalCount': len(processed_findings),  # Note: Security Hub doesn't provide total count
+                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
             }
+            
+            logger.info(f"Returning response with {result['count']} findings")
             
             # Add pagination token if present
             if 'NextToken' in response:
@@ -98,6 +104,8 @@ class SecurityHubProcessor:
                 'count': 0,
                 'totalCount': 0,
                 'hasMore': False,
+                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
                 'error': f'Security Hub API error: {error_message}'
             }
             
@@ -109,6 +117,8 @@ class SecurityHubProcessor:
                 'count': 0,
                 'totalCount': 0,
                 'hasMore': False,
+                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
                 'error': f'Internal error: {str(e)}'
             }
 
@@ -141,6 +151,7 @@ class SecurityHubProcessor:
             return None
         
         return {
+            # Basic fields (existing)
             'Id': self._extract_finding_id(finding),
             'Title': self._extract_title(finding),
             'Severity': self._extract_severity(finding),
@@ -155,7 +166,30 @@ class SecurityHubProcessor:
             'CreatedAt': self._format_timestamp(finding.get('CreatedAt')),
             'Description': self._extract_description(finding),
             'Remediation': self._extract_remediation(finding),
-            'Resources': self._extract_all_resources(finding)
+            'Resources': self._extract_all_resources(finding),
+            
+            # Additional detailed fields
+            'AwsAccountName': finding.get('AwsAccountName', ''),
+            'CompanyName': finding.get('CompanyName', ''),
+            'ProcessedAt': self._format_timestamp(finding.get('ProcessedAt')),
+            'GeneratorId': finding.get('GeneratorId', ''),
+            'ProductArn': finding.get('ProductArn', ''),
+            'SchemaVersion': finding.get('SchemaVersion', ''),
+            'SourceUrl': finding.get('SourceUrl', ''),
+            'Types': finding.get('Types', []),
+            'WorkflowState': finding.get('WorkflowState', ''),
+            
+            # Finding Provider Fields
+            'FindingProviderFields': self._extract_finding_provider_fields(finding),
+            
+            # Product Fields
+            'ProductFields': self._extract_product_fields(finding),
+            
+            # Workflow details
+            'Workflow': self._extract_workflow_details(finding),
+            
+            # Compliance details
+            'Compliance': self._extract_compliance_details(finding)
         }
     
     def _extract_finding_id(self, finding: Dict[str, Any]) -> str:
@@ -169,7 +203,18 @@ class SecurityHubProcessor:
     def _extract_severity(self, finding: Dict[str, Any]) -> Dict[str, Any]:
         """Extract and normalize severity information."""
         severity = finding.get('Severity', {})
-        label = severity.get('Label', 'UNKNOWN').upper()
+        
+        # Handle cases where severity might not be a dict
+        if not isinstance(severity, dict):
+            severity = {}
+            
+        label = severity.get('Label', 'UNKNOWN')
+        
+        # Handle cases where label might not be a string
+        if not isinstance(label, str):
+            label = 'UNKNOWN'
+        else:
+            label = label.upper()
         
         return {
             'Label': label,
@@ -236,6 +281,10 @@ class SecurityHubProcessor:
             primary_resource = resources[0]
             resource_id = primary_resource.get('Id', '')
             
+            # Handle empty resource IDs
+            if not resource_id:
+                return 'No resource ID specified'
+            
             # Shorten long ARNs for display
             if len(resource_id) > 60:
                 return f"{resource_id[:30]}...{resource_id[-27:]}"
@@ -250,15 +299,49 @@ class SecurityHubProcessor:
         processed_resources = []
         
         for resource in resources:
-            processed_resources.append({
+            processed_resource = {
                 'Id': resource.get('Id', ''),
                 'Type': resource.get('Type', ''),
                 'Region': resource.get('Region', ''),
                 'Partition': resource.get('Partition', 'aws'),
-                'Details': resource.get('Details', {})
-            })
+                'Details': resource.get('Details', {}),
+                'Tags': resource.get('Tags', {})
+            }
+            processed_resources.append(processed_resource)
         
         return processed_resources
+    
+    def _extract_finding_provider_fields(self, finding: Dict[str, Any]) -> Dict[str, Any]:
+        """Extract finding provider fields."""
+        provider_fields = finding.get('FindingProviderFields', {})
+        return {
+            'Types': provider_fields.get('Types', []),
+            'Severity': provider_fields.get('Severity', {}),
+            'Confidence': provider_fields.get('Confidence'),
+            'Criticality': provider_fields.get('Criticality'),
+            'RelatedFindings': provider_fields.get('RelatedFindings', [])
+        }
+    
+    def _extract_product_fields(self, finding: Dict[str, Any]) -> Dict[str, Any]:
+        """Extract product fields."""
+        return finding.get('ProductFields', {})
+    
+    def _extract_workflow_details(self, finding: Dict[str, Any]) -> Dict[str, Any]:
+        """Extract detailed workflow information."""
+        workflow = finding.get('Workflow', {})
+        return {
+            'Status': workflow.get('Status', ''),
+            'State': finding.get('WorkflowState', '')
+        }
+    
+    def _extract_compliance_details(self, finding: Dict[str, Any]) -> Dict[str, Any]:
+        """Extract detailed compliance information."""
+        compliance = finding.get('Compliance', {})
+        return {
+            'Status': compliance.get('Status', 'NOT_AVAILABLE'),
+            'RelatedRequirements': compliance.get('RelatedRequirements', []),
+            'StatusReasons': compliance.get('StatusReasons', [])
+        }
     
     def _extract_compliance_status(self, finding: Dict[str, Any]) -> str:
         """Extract compliance status from finding."""
@@ -269,6 +352,10 @@ class SecurityHubProcessor:
     def _extract_description(self, finding: Dict[str, Any]) -> str:
         """Extract finding description."""
         description = finding.get('Description', '')
+        
+        # Handle None values
+        if description is None:
+            description = ''
         
         # Truncate very long descriptions
         if len(description) > 500:

@@ -4,6 +4,7 @@ import { Observable, BehaviorSubject, timer, switchMap, catchError, of } from 'r
 import { environment } from '../../../environments/environment';
 
 export interface SecurityHubFinding {
+  // Basic fields (existing)
   Id: string;
   Title: string;
   Severity: {
@@ -32,7 +33,44 @@ export interface SecurityHubFinding {
     Region: string;
     Partition: string;
     Details: any;
+    Tags?: { [key: string]: string };
   }>;
+  
+  // Additional detailed fields
+  AwsAccountName?: string;
+  CompanyName?: string;
+  ProcessedAt?: string;
+  GeneratorId?: string;
+  ProductArn?: string;
+  SchemaVersion?: string;
+  SourceUrl?: string;
+  Types?: string[];
+  WorkflowState?: string;
+  
+  // Finding Provider Fields
+  FindingProviderFields?: {
+    Types?: string[];
+    Severity?: any;
+    Confidence?: number;
+    Criticality?: number;
+    RelatedFindings?: any[];
+  };
+  
+  // Product Fields
+  ProductFields?: { [key: string]: any };
+  
+  // Workflow details
+  Workflow?: {
+    Status?: string;
+    State?: string;
+  };
+  
+  // Compliance details
+  Compliance?: {
+    Status?: string;
+    RelatedRequirements?: string[];
+    StatusReasons?: any[];
+  };
 }
 
 export interface FindingsResponse {
@@ -120,12 +158,16 @@ export class FindingsService {
    * Refresh findings and update the observable
    */
   refreshFindings(filters: FindingsFilter = {}): void {
+    console.log('RefreshFindings called with filters:', filters);
     this.getFindings(filters).subscribe({
       next: (response) => {
+        console.log('Received response:', response);
+        console.log('Response findings count:', response.findings?.length || 0);
         this.findingsSubject.next(response.findings);
         this.loadingSubject.next(false);
       },
       error: (error) => {
+        console.error('Error in refreshFindings:', error);
         this.loadingSubject.next(false);
         console.error('Failed to refresh findings:', error);
       }
