@@ -9,9 +9,12 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { Router } from '@angular/router';
 import { FindingsService, SecurityHubFinding } from '../../core/services/findings.service';
-import { Observable } from 'rxjs';
+import { Observable, BehaviorSubject, combineLatest } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 @Component({
   selector: 'app-findings-dashboard',
@@ -26,7 +29,9 @@ import { Observable } from 'rxjs';
     MatProgressSpinnerModule,
     MatSnackBarModule,
     MatMenuModule,
-    MatTooltipModule
+    MatTooltipModule,
+    MatCheckboxModule,
+    MatExpansionModule
   ],
   template: `
     <div class="dashboard-container">
@@ -43,9 +48,43 @@ import { Observable } from 'rxjs';
         </mat-card-actions>
       </mat-card>
 
+      <!-- Filters Section -->
+      <mat-card class="filters-card">
+        <mat-expansion-panel [expanded]="filtersExpanded">
+          <mat-expansion-panel-header>
+            <mat-panel-title>
+              <mat-icon>filter_list</mat-icon>
+              Filters
+            </mat-panel-title>
+            <mat-panel-description>
+              {{ getActiveFiltersDescription() }}
+            </mat-panel-description>
+          </mat-expansion-panel-header>
+          
+          <div class="filters-content">
+            <div class="filter-section">
+              <h4>Severity</h4>
+              <div class="severity-filters">
+                <mat-checkbox 
+                  *ngFor="let severity of availableSeverities" 
+                  [checked]="selectedSeverities.has(severity)"
+                  (change)="onSeverityFilterChange(severity, $event.checked)"
+                  [class]="'severity-checkbox-' + severity.toLowerCase()">
+                  {{ severity }}
+                </mat-checkbox>
+              </div>
+              <div class="filter-actions">
+                <button mat-button (click)="selectAllSeverities()">Select All</button>
+                <button mat-button (click)="clearAllSeverities()">Clear All</button>
+              </div>
+            </div>
+          </div>
+        </mat-expansion-panel>
+      </mat-card>
+
       <div class="content" *ngIf="!(loading$ | async); else loadingTemplate">
-        <div class="findings-table" *ngIf="(findings$ | async)?.length; else noFindingsTemplate">
-          <table mat-table [dataSource]="(findings$ | async) || []" class="findings-table">
+        <div class="findings-table" *ngIf="(filteredFindings$ | async)?.length; else noFindingsTemplate">
+          <table mat-table [dataSource]="(filteredFindings$ | async) || []" class="findings-table">
             <!-- Title Column -->
             <ng-container matColumnDef="title">
               <th mat-header-cell *matHeaderCellDef>Finding</th>
@@ -170,6 +209,60 @@ import { Observable } from 'rxjs';
       margin-bottom: 20px;
     }
 
+    .filters-card {
+      margin-bottom: 20px;
+    }
+
+    .filters-content {
+      padding: 16px 0;
+    }
+
+    .filter-section {
+      margin-bottom: 16px;
+    }
+
+    .filter-section h4 {
+      margin: 0 0 12px 0;
+      color: #333;
+      font-weight: 500;
+    }
+
+    .severity-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .severity-checkbox-critical .mat-checkbox-checked .mat-checkbox-background {
+      background-color: #f44336;
+    }
+
+    .severity-checkbox-high .mat-checkbox-checked .mat-checkbox-background {
+      background-color: #ff9800;
+    }
+
+    .severity-checkbox-medium .mat-checkbox-checked .mat-checkbox-background {
+      background-color: #ffeb3b;
+    }
+
+    .severity-checkbox-low .mat-checkbox-checked .mat-checkbox-background {
+      background-color: #4caf50;
+    }
+
+    .severity-checkbox-informational .mat-checkbox-checked .mat-checkbox-background {
+      background-color: #2196f3;
+    }
+
+    .filter-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .filter-actions button {
+      font-size: 12px;
+    }
+
     .findings-table {
       width: 100%;
       background: white;
@@ -291,10 +384,18 @@ import { Observable } from 'rxjs';
 })
 export class FindingsDashboardComponent implements OnInit, OnDestroy {
   findings$: Observable<SecurityHubFinding[]>;
+  filteredFindings$: Observable<SecurityHubFinding[]>;
   loading$: Observable<boolean>;
   error$: Observable<string | null>;
 
   displayedColumns: string[] = ['title', 'severity', 'product', 'status', 'updated', 'actions'];
+
+  // Filter state
+  availableSeverities: string[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATIONAL'];
+  selectedSeverities: Set<string> = new Set(this.availableSeverities);
+  filtersExpanded: boolean = false;
+  
+  private severityFilter$ = new BehaviorSubject<Set<string>>(this.selectedSeverities);
 
   constructor(
     private findingsService: FindingsService,
@@ -304,6 +405,22 @@ export class FindingsDashboardComponent implements OnInit, OnDestroy {
     this.findings$ = this.findingsService.findings$;
     this.loading$ = this.findingsService.loading$;
     this.error$ = this.findingsService.error$;
+
+    // Create filtered findings observable
+    this.filteredFindings$ = combineLatest([
+      this.findings$,
+      this.severityFilter$
+    ]).pipe(
+      map(([findings, selectedSeverities]) => {
+        if (!findings) return [];
+        
+        return findings.filter(finding => {
+          // Normalize severity for comparison (handle case variations)
+          const findingSeverity = finding.Severity?.Label?.toUpperCase() || '';
+          return selectedSeverities.has(findingSeverity);
+        });
+      })
+    );
   }
 
   ngOnInit(): void {
@@ -362,5 +479,42 @@ export class FindingsDashboardComponent implements OnInit, OnDestroy {
         );
       }
     });
+  }
+
+  // Filter methods
+  onSeverityFilterChange(severity: string, checked: boolean): void {
+    const newSelectedSeverities = new Set(this.selectedSeverities);
+    
+    if (checked) {
+      newSelectedSeverities.add(severity);
+    } else {
+      newSelectedSeverities.delete(severity);
+    }
+    
+    this.selectedSeverities = newSelectedSeverities;
+    this.severityFilter$.next(newSelectedSeverities);
+  }
+
+  selectAllSeverities(): void {
+    this.selectedSeverities = new Set(this.availableSeverities);
+    this.severityFilter$.next(this.selectedSeverities);
+  }
+
+  clearAllSeverities(): void {
+    this.selectedSeverities = new Set();
+    this.severityFilter$.next(this.selectedSeverities);
+  }
+
+  getActiveFiltersDescription(): string {
+    const severityCount = this.selectedSeverities.size;
+    const totalSeverities = this.availableSeverities.length;
+    
+    if (severityCount === 0) {
+      return 'No filters active (no results will be shown)';
+    } else if (severityCount === totalSeverities) {
+      return 'All severities selected';
+    } else {
+      return `${severityCount} of ${totalSeverities} severities selected`;
+    }
   }
 }
