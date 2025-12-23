@@ -1,0 +1,339 @@
+// AWS Console-Style Professional Theme
+// Following Tier 1 Enterprise Console-Class approach
+
+// AWS Console Custom Variables (No Angular Material theme dependency)
+:root {
+  --aws-primary: #232f3e;
+  --aws-accent: #ff9900;
+  --aws-background: #f9f9f9;
+  --aws-surface: #ffffff;
+  --aws-text-primary: #232f3e;
+  --aws-text-secondary: #666666;
+  --aws-text-disabled: #999999;
+  --aws-border: #e0e0e0;
+  --aws-border-light: #f0f0f0;
+  --aws-hover: #f1f3f3;
+  --aws-selected: #e8f4fd;
+  
+  // Severity Colors
+  --severity-critical: #d13212;
+  --severity-high: #ff9900;
+  --severity-medium: #ffeb3b;
+  --severity-low: #1d8102;
+  --severity-informational: #0073bb;
+  
+  // Status Colors
+  --status-new: #0073bb;
+  --status-notified: #ff9900;
+  --status-resolved: #1d8102;
+  --status-suppressed: #879596;
+  
+  // Compliance Colors
+  --compliance-passed: #1d8102;
+  --compliance-failed: #d13212;
+  --compliance-warning: #ff9900;
+  --compliance-not-available: #879596;
+  
+  // Spacing (8px grid system)
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-xxl: 48px;
+  
+  // Border radius
+  --border-radius-sm: 4px;
+  --border-radius-md: 6px;
+  --border-radius-lg: 8px;
+  
+  // Shadows
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+// Override Angular Material with AWS Console styling
+.mat-mdc-button,
+.mat-mdc-raised-button {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-transform: none !important;
+  letter-spacing: 0.25px !important;
+  border-radius: var(--border-radius-sm) !important;
+  
+  &.aws-button {
+    &.primary {
+      background-color: var(--aws-accent) !important;
+      color: white !important;
+      border: 1px solid var(--aws-accent) !important;
+      
+      &:hover {
+        background-color: #e68a00 !important;
+        border-color: #e68a00 !important;
+      }
+    }
+    
+    &.secondary {
+      background-color: var(--aws-surface) !important;
+      color: var(--aws-text-primary) !important;
+      border: 1px solid var(--aws-border) !important;
+      
+      &:hover {
+        background-color: var(--aws-hover) !important;
+        border-color: var(--aws-accent) !important;
+      }
+    }
+  }
+}
+
+// Override Material Table styling
+.mat-mdc-table {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  background-color: var(--aws-surface) !important;
+}
+
+.mat-mdc-header-row {
+  background-color: var(--aws-background) !important;
+  border-bottom: 2px solid var(--aws-border) !important;
+}
+
+.mat-mdc-header-cell {
+  color: var(--aws-text-primary) !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.5px !important;
+  border-bottom: none !important;
+}
+
+.mat-mdc-row {
+  border-bottom: 1px solid var(--aws-border-light) !important;
+  transition: background-color 0.2s ease !important;
+  
+  &:hover {
+    background-color: var(--aws-hover) !important;
+  }
+  
+  &.selected {
+    background-color: var(--aws-selected) !important;
+  }
+}
+
+.mat-mdc-cell {
+  color: var(--aws-text-primary) !important;
+  font-size: 13px !important;
+  border-bottom: none !important;
+}
+
+// Override Material Card styling
+.mat-mdc-card {
+  border: 1px solid var(--aws-border) !important;
+  border-radius: var(--border-radius-lg) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+// Override Material Tabs styling
+.mat-mdc-tab-group {
+  .mat-mdc-tab-header {
+    border-bottom: 1px solid var(--aws-border) !important;
+  }
+  
+  .mat-mdc-tab {
+    color: var(--aws-text-secondary) !important;
+    font-weight: 500 !important;
+    
+    &.mdc-tab--active {
+      color: var(--aws-accent) !important;
+    }
+  }
+}
+
+// Override Material Expansion Panel styling
+.mat-expansion-panel {
+  border: 1px solid var(--aws-border) !important;
+  border-radius: var(--border-radius-md) !important;
+  box-shadow: none !important;
+  margin-bottom: var(--spacing-sm) !important;
+  
+  &:last-child {
+    margin-bottom: 0 !important;
+  }
+}
+
+// Global AWS Console Styles
+.aws-console-layout {
+  background-color: var(--aws-background);
+  min-height: 100vh;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.aws-console-header {
+  background-color: var(--aws-surface);
+  border-bottom: 1px solid var(--aws-border);
+  padding: var(--spacing-md) 0;
+}
+
+.aws-console-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: var(--spacing-lg);
+}
+
+.aws-console-card {
+  background-color: var(--aws-surface);
+  border: 1px solid var(--aws-border);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.aws-console-table {
+  background-color: var(--aws-surface);
+  border: 1px solid var(--aws-border);
+  border-radius: var(--border-radius-lg);
+  overflow: hidden;
+}
+
+.aws-data-table {
+  width: 100%;
+}
+
+// Professional Info Cards
+.aws-info-card {
+  background-color: var(--aws-surface);
+  border: 1px solid var(--aws-border);
+  border-radius: var(--border-radius-md);
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
+  
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--spacing-sm);
+    padding-bottom: var(--spacing-sm);
+    border-bottom: 1px solid var(--aws-border-light);
+    
+    h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--aws-text-primary);
+    }
+  }
+  
+  .card-content {
+    color: var(--aws-text-primary);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}
+
+// Severity Chips
+.severity-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: var(--border-radius-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  
+  &.critical {
+    background-color: var(--severity-critical);
+    color: white;
+  }
+  
+  &.high {
+    background-color: var(--severity-high);
+    color: white;
+  }
+  
+  &.medium {
+    background-color: var(--severity-medium);
+    color: var(--aws-primary);
+  }
+  
+  &.low {
+    background-color: var(--severity-low);
+    color: white;
+  }
+  
+  &.informational {
+    background-color: var(--severity-informational);
+    color: white;
+  }
+}
+
+// Status Chips
+.status-chip {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: var(--border-radius-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  
+  &.new {
+    background-color: var(--status-new);
+    color: white;
+  }
+  
+  &.notified {
+    background-color: var(--status-notified);
+    color: white;
+  }
+  
+  &.resolved {
+    background-color: var(--status-resolved);
+    color: white;
+  }
+  
+  &.suppressed {
+    background-color: var(--status-suppressed);
+    color: white;
+  }
+}
+
+// Compliance Chips
+.compliance-chip {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: var(--border-radius-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  
+  &.passed {
+    background-color: var(--compliance-passed);
+    color: white;
+  }
+  
+  &.failed {
+    background-color: var(--compliance-failed);
+    color: white;
+  }
+  
+  &.warning {
+    background-color: var(--compliance-warning);
+    color: white;
+  }
+  
+  &.not_available {
+    background-color: var(--compliance-not-available);
+    color: white;
+  }
+}
+
+// Responsive Design
+@media (max-width: 1024px) {
+  .aws-console-content {
+    padding: var(--spacing-md);
+  }
+}
+
+@media (max-width: 768px) {
+  .aws-console-content {
+    padding: var(--spacing-sm);
+  }
+}

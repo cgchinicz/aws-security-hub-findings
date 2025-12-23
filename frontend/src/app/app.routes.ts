@@ -22,7 +22,7 @@ export const routes: Routes = [
   },
   {
     path: 'findings/:id',
-    loadComponent: () => import('./features/findings/finding-detail.component').then(m => m.FindingDetailComponent),
+    loadComponent: () => import('./features/findings/finding-detail-redesigned.component').then(m => m.FindingDetailRedesignedComponent),
     canActivate: [AuthGuard]
   },
   {
