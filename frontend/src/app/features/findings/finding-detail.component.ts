@@ -25,314 +25,351 @@ import { Observable } from 'rxjs';
     MatSnackBarModule
   ],
   template: `
-    <div class="detail-container" *ngIf="finding$ | async as finding; else loadingTemplate">
-      <div class="header-actions">
-        <button mat-button (click)="goBack()">
-          <mat-icon>arrow_back</mat-icon>
-          Back to Findings
-        </button>
-      </div>
-
-      <mat-card class="finding-card">
-        <mat-card-header>
-          <mat-card-title>{{ finding.Title }}</mat-card-title>
-          <mat-card-subtitle>Finding ID: {{ finding.Id }}</mat-card-subtitle>
-        </mat-card-header>
-
-        <mat-card-actions>
-          <button mat-raised-button color="primary" [matMenuTriggerFor]="workflowMenu">
-            <mat-icon>edit</mat-icon>
-            Update Workflow Status
+    <div class="aws-console-layout" *ngIf="finding$ | async as finding; else loadingTemplate">
+      <!-- Header Section -->
+      <div class="console-header">
+        <div class="breadcrumb">
+          <button mat-button (click)="goBack()" class="back-button">
+            <mat-icon>arrow_back</mat-icon>
+            Security Hub
           </button>
-          <button mat-raised-button color="accent" *ngIf="finding.SourceUrl" (click)="openSourceUrl(finding.SourceUrl)">
+          <span class="breadcrumb-separator">/</span>
+          <span class="breadcrumb-current">Findings</span>
+        </div>
+        
+        <div class="finding-title-section">
+          <h1 class="finding-title">{{ finding.Title }}</h1>
+          <div class="finding-subtitle">
+            <span class="finding-id">{{ finding.Id }}</span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button mat-raised-button [matMenuTriggerFor]="workflowMenu" class="action-button">
+            <mat-icon>edit</mat-icon>
+            Actions
+          </button>
+          <button mat-raised-button *ngIf="finding.SourceUrl" (click)="openSourceUrl(finding.SourceUrl)" class="action-button">
             <mat-icon>open_in_new</mat-icon>
             View in AWS Console
           </button>
-          <button mat-raised-button (click)="downloadFindingAsJson(finding)">
+          <button mat-raised-button (click)="downloadFindingAsJson(finding)" class="action-button">
             <mat-icon>download</mat-icon>
-            Download JSON
+            Export finding
           </button>
           <mat-menu #workflowMenu="matMenu">
             <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'NEW')" 
                     [disabled]="finding.WorkflowStatus === 'NEW'">
               <mat-icon>fiber_new</mat-icon>
-              <span>New</span>
+              <span>Set workflow status</span>
             </button>
             <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'NOTIFIED')"
                     [disabled]="finding.WorkflowStatus === 'NOTIFIED'">
               <mat-icon>notifications</mat-icon>
-              <span>Notified</span>
-            </button>
-            <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'SUPPRESSED')"
-                    [disabled]="finding.WorkflowStatus === 'SUPPRESSED'">
-              <mat-icon>visibility_off</mat-icon>
-              <span>Suppressed</span>
-            </button>
-            <button mat-menu-item (click)="updateWorkflowStatus(finding.Id, 'RESOLVED')"
-                    [disabled]="finding.WorkflowStatus === 'RESOLVED'">
-              <mat-icon>check_circle</mat-icon>
-              <span>Resolved</span>
+              <span>Add note</span>
             </button>
           </mat-menu>
-        </mat-card-actions>
+        </div>
+      </div>
 
-        <mat-card-content>
-          <div class="finding-details">
-            <!-- Status and Severity -->
-            <div class="detail-row">
-              <div class="detail-item">
-                <label>Severity:</label>
-                <mat-chip [class]="'severity-' + finding.Severity.Label.toLowerCase()">
-                  {{ finding.Severity.Label }}
-                </mat-chip>
-              </div>
-              <div class="detail-item">
-                <label>Status:</label>
-                <mat-chip [class]="'status-' + finding.WorkflowStatus.toLowerCase()">
-                  {{ finding.WorkflowStatus }}
-                </mat-chip>
-              </div>
-              <div class="detail-item">
-                <label>Compliance:</label>
-                <mat-chip [class]="'compliance-' + finding.ComplianceStatus.toLowerCase()">
-                  {{ finding.ComplianceStatus }}
-                </mat-chip>
+      <!-- Main Content Area -->
+      <div class="console-content">
+        <!-- Left Content -->
+        <div class="main-content">
+          <!-- Overview Tab Content -->
+          <div class="content-section">
+            <div class="section-header">
+              <h2>Overview</h2>
+            </div>
+            
+            <!-- DEBUG: Raw Finding Data -->
+            <div class="info-block" style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 16px; margin-bottom: 20px;">
+              <h3>🔍 DEBUG: Raw Finding Data</h3>
+              <div style="font-family: monospace; font-size: 12px; max-height: 300px; overflow-y: auto; background: white; padding: 10px; border: 1px solid #ddd;">
+                <pre>{{ finding | json }}</pre>
               </div>
             </div>
 
-            <!-- Basic Information -->
-            <div class="detail-section">
-              <h3>Basic Information</h3>
-              <div class="detail-grid">
-                <div class="detail-item">
-                  <label>Product:</label>
-                  <span>{{ finding.Product }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Region:</label>
-                  <span>{{ finding.Region }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Account ID:</label>
-                  <span>{{ finding.AccountId }}</span>
-                </div>
-                <div class="detail-item" *ngIf="finding.AwsAccountName">
-                  <label>Account Name:</label>
-                  <span>{{ finding.AwsAccountName }}</span>
-                </div>
-                <div class="detail-item" *ngIf="finding.CompanyName">
-                  <label>Company:</label>
-                  <span>{{ finding.CompanyName }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Record State:</label>
-                  <span>{{ finding.RecordState }}</span>
-                </div>
-                <div class="detail-item" *ngIf="finding.WorkflowState">
-                  <label>Workflow State:</label>
-                  <span>{{ finding.WorkflowState }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Created:</label>
-                  <span>{{ finding.CreatedAt }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Updated:</label>
-                  <span>{{ finding.UpdatedAt }}</span>
-                </div>
-                <div class="detail-item" *ngIf="finding.ProcessedAt">
-                  <label>Processed:</label>
-                  <span>{{ finding.ProcessedAt }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Technical Details -->
-            <div class="detail-section">
-              <h3>Technical Details</h3>
-              <div class="detail-grid">
-                <div class="detail-item" *ngIf="finding.GeneratorId">
-                  <label>Generator ID:</label>
-                  <span class="monospace">{{ finding.GeneratorId }}</span>
-                </div>
-                <div class="detail-item" *ngIf="finding.ProductArn">
-                  <label>Product ARN:</label>
-                  <span class="monospace">{{ finding.ProductArn }}</span>
-                </div>
-                <div class="detail-item" *ngIf="finding.SchemaVersion">
-                  <label>Schema Version:</label>
-                  <span>{{ finding.SchemaVersion }}</span>
+            <!-- DEBUG: ProductFields Check -->
+            <div class="info-block" style="background: #d1ecf1; border: 1px solid #bee5eb; padding: 16px; margin-bottom: 20px;">
+              <h3>🔍 DEBUG: ProductFields Analysis</h3>
+              <p><strong>ProductFields exists:</strong> {{ !!finding.ProductFields }}</p>
+              <p><strong>ProductFields type:</strong> {{ typeof finding.ProductFields }}</p>
+              <p><strong>ProductFields keys count:</strong> {{ finding.ProductFields ? objectKeys(finding.ProductFields).length : 0 }}</p>
+              <div *ngIf="finding.ProductFields" style="font-family: monospace; font-size: 11px; background: white; padding: 8px; border: 1px solid #ddd; margin-top: 8px;">
+                <strong>First 10 keys:</strong><br>
+                <div *ngFor="let key of objectKeys(finding.ProductFields).slice(0, 10)">
+                  {{ key }}: {{ finding.ProductFields[key] }}
                 </div>
               </div>
             </div>
 
             <!-- Finding Types -->
-            <div class="detail-section" *ngIf="finding.Types?.length">
-              <h3>Finding Types</h3>
-              <div class="types-list">
+            <div class="info-block" *ngIf="finding.Types?.length">
+              <h3>Types</h3>
+              <div class="types-container">
                 <mat-chip *ngFor="let type of finding.Types" class="type-chip">
                   {{ type }}
                 </mat-chip>
               </div>
             </div>
 
-            <!-- Description -->
-            <div class="detail-section">
-              <h3>Description</h3>
-              <p class="description">{{ finding.Description }}</p>
-            </div>
+            <!-- Resources -->
+            <div class="info-block" *ngIf="finding.Resources?.length">
+              <h3>Resources ({{ finding.Resources.length }})</h3>
+              <div class="resources-container">
+                <div *ngFor="let resource of finding.Resources; let i = index" class="resource-item">
+                  <div class="resource-header">
+                    <span class="resource-type">{{ resource.Type }}</span>
+                    <mat-chip class="region-chip">{{ resource.Region }}</mat-chip>
+                  </div>
+                  <div class="resource-id">{{ resource.Id }}</div>
+                  
+                  <!-- Resource Tags -->
+                  <div class="resource-tags" *ngIf="resource.Tags && objectKeys(resource.Tags).length > 0">
+                    <strong>Tags:</strong>
+                    <div class="tags-list">
+                      <span *ngFor="let tag of objectKeys(resource.Tags)" class="tag-item">
+                        {{ tag }}: {{ resource.Tags[tag] }}
+                      </span>
+                    </div>
+                  </div>
 
-            <!-- Primary Resource -->
-            <div class="detail-section">
-              <h3>Primary Resource</h3>
-              <div class="resource-info">
-                <mat-icon>cloud</mat-icon>
-                <span>{{ finding.Resource }}</span>
+                  <!-- All Resource Details (Simplified) -->
+                  <div class="resource-details" *ngIf="resource.Details && objectKeys(resource.Details).length > 0">
+                    <strong>All Resource Details:</strong>
+                    <div class="debug-info" style="background: #f0f0f0; padding: 8px; margin: 8px 0; font-size: 12px;">
+                      <strong>Debug Resource {{ i }}:</strong> {{ objectKeys(resource.Details).join(', ') }}
+                    </div>
+                    <div class="resource-details-simple">
+                      <div *ngFor="let detail of getAllResourceDetails(resource.Details)" class="resource-detail-item">
+                        <span class="detail-key">{{ detail.key }}:</span>
+                        <span class="detail-value">{{ detail.value }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- All Resources -->
-            <div class="detail-section" *ngIf="finding.Resources?.length">
-              <h3>All Resources ({{ finding.Resources.length }})</h3>
-              <div class="resources-list">
-                <mat-card *ngFor="let resource of finding.Resources" class="resource-card">
-                  <mat-card-content>
-                    <div class="resource-header">
-                      <strong>{{ resource.Type }}</strong>
-                      <mat-chip class="region-chip">{{ resource.Region }}</mat-chip>
-                    </div>
-                    <div class="resource-id">{{ resource.Id }}</div>
-                    
-                    <!-- Resource Tags -->
-                    <div class="resource-tags" *ngIf="resource.Tags && objectKeys(resource.Tags).length > 0">
-                      <h4>Tags:</h4>
-                      <div class="tags-grid">
-                        <mat-chip *ngFor="let tag of objectKeys(resource.Tags)" class="tag-chip">
-                          {{ tag }}: {{ resource.Tags[tag] }}
-                        </mat-chip>
-                      </div>
-                    </div>
-                    
-                    <!-- Resource Details -->
-                    <div class="resource-details" *ngIf="resource.Details && objectKeys(resource.Details).length > 0">
-                      <h4>Details:</h4>
-                      <div class="resource-details-list">
-                        <div *ngFor="let detail of getResourceDetails(resource.Details)" class="resource-detail-item">
-                          <div class="resource-detail-label">{{ formatResourceDetailKey(detail.key) }}:</div>
-                          <div class="resource-detail-value">{{ formatDetailValue(detail.value) }}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </mat-card-content>
-                </mat-card>
+            <!-- Compliance -->
+            <div class="info-block" *ngIf="finding.Compliance && hasContent(finding.Compliance)">
+              <h3>Compliance</h3>
+              <div class="compliance-container">
+                <div *ngIf="finding.Compliance.Status" class="compliance-status">
+                  <strong>Status:</strong>
+                  <mat-chip [class]="'compliance-' + finding.Compliance.Status.toLowerCase()">
+                    {{ finding.Compliance.Status }}
+                  </mat-chip>
+                </div>
+                <div *ngIf="finding.Compliance.RelatedRequirements?.length" class="compliance-requirements">
+                  <strong>Related Requirements:</strong>
+                  <div class="requirements-list">
+                    <mat-chip *ngFor="let req of finding.Compliance.RelatedRequirements" class="requirement-chip">
+                      {{ req }}
+                    </mat-chip>
+                  </div>
+                </div>
+                <div *ngIf="finding.Compliance.StatusReasons?.length" class="compliance-reasons">
+                  <strong>Status Reasons:</strong>
+                  <ul class="status-reasons-list">
+                    <li *ngFor="let reason of finding.Compliance.StatusReasons">{{ reason }}</li>
+                  </ul>
+                </div>
               </div>
             </div>
 
-            <!-- Finding Provider Fields -->
-            <div class="detail-section" *ngIf="finding.FindingProviderFields && hasContent(finding.FindingProviderFields)">
+            <!-- Threat Information (Product Fields) -->
+            <div class="info-block" *ngIf="finding.ProductFields && objectKeys(finding.ProductFields).length > 0">
+              <h3>Threat Intelligence & Analysis ({{ objectKeys(finding.ProductFields).length }} fields)</h3>
+              <div class="threat-container">
+                <!-- Debug Info -->
+                <div class="debug-info" style="background: #f0f0f0; padding: 8px; margin-bottom: 16px; font-size: 12px;">
+                  <strong>Debug:</strong> ProductFields keys: {{ objectKeys(finding.ProductFields).slice(0, 5).join(', ') }}...
+                </div>
+
+                <!-- All Product Fields (Simplified Display) -->
+                <div class="threat-section">
+                  <h4>All Product Fields</h4>
+                  <div class="threat-details">
+                    <div *ngFor="let key of objectKeys(finding.ProductFields)" class="threat-item">
+                      <div class="threat-label">{{ formatSimpleKey(key) }}:</div>
+                      <div class="threat-value">{{ finding.ProductFields[key] || '(empty)' }}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Finding Provider Information -->
+            <div class="info-block" *ngIf="finding.FindingProviderFields && hasContent(finding.FindingProviderFields)">
               <h3>Finding Provider Information</h3>
-              <mat-card class="provider-card">
-                <mat-card-content>
-                  <div class="provider-details">
-                    <div *ngIf="finding.FindingProviderFields.Types?.length" class="provider-item">
-                      <label>Provider Types:</label>
-                      <div class="types-list">
-                        <mat-chip *ngFor="let type of finding.FindingProviderFields.Types" class="provider-type-chip">
-                          {{ type }}
-                        </mat-chip>
-                      </div>
-                    </div>
-                    <div *ngIf="finding.FindingProviderFields.Severity" class="provider-item">
-                      <label>Provider Severity:</label>
-                      <div class="severity-details">
-                        <span *ngIf="finding.FindingProviderFields.Severity.Label">
-                          Label: {{ finding.FindingProviderFields.Severity.Label }}
-                        </span>
-                        <span *ngIf="finding.FindingProviderFields.Severity.Normalized !== undefined">
-                          Normalized: {{ finding.FindingProviderFields.Severity.Normalized }}
-                        </span>
-                        <span *ngIf="finding.FindingProviderFields.Severity.Product !== undefined">
-                          Product: {{ finding.FindingProviderFields.Severity.Product }}
-                        </span>
-                      </div>
-                    </div>
-                    <div *ngIf="finding.FindingProviderFields.Confidence" class="provider-item">
-                      <label>Confidence:</label>
-                      <span>{{ finding.FindingProviderFields.Confidence }}</span>
-                    </div>
-                    <div *ngIf="finding.FindingProviderFields.Criticality" class="provider-item">
-                      <label>Criticality:</label>
-                      <span>{{ finding.FindingProviderFields.Criticality }}</span>
-                    </div>
+              <div class="provider-container">
+                <div *ngIf="finding.FindingProviderFields.Types?.length" class="provider-item">
+                  <strong>Provider Types:</strong>
+                  <div class="provider-types">
+                    <mat-chip *ngFor="let type of finding.FindingProviderFields.Types" class="provider-type-chip">
+                      {{ type }}
+                    </mat-chip>
                   </div>
-                </mat-card-content>
-              </mat-card>
+                </div>
+                <div *ngIf="finding.FindingProviderFields.Severity" class="provider-item">
+                  <strong>Provider Severity:</strong>
+                  <div class="provider-severity">
+                    <span *ngIf="finding.FindingProviderFields.Severity.Label">
+                      Label: {{ finding.FindingProviderFields.Severity.Label }}
+                    </span>
+                    <span *ngIf="finding.FindingProviderFields.Severity.Normalized !== undefined">
+                      Normalized: {{ finding.FindingProviderFields.Severity.Normalized }}
+                    </span>
+                  </div>
+                </div>
+                <div *ngIf="finding.FindingProviderFields.Confidence" class="provider-item">
+                  <strong>Confidence:</strong>
+                  <span>{{ finding.FindingProviderFields.Confidence }}</span>
+                </div>
+                <div *ngIf="finding.FindingProviderFields.Criticality" class="provider-item">
+                  <strong>Criticality:</strong>
+                  <span>{{ finding.FindingProviderFields.Criticality }}</span>
+                </div>
+              </div>
             </div>
 
-            <!-- Product Fields -->
-            <div class="detail-section" *ngIf="finding.ProductFields && objectKeys(finding.ProductFields).length > 0">
-              <h3>Product Fields</h3>
-              <mat-card class="product-fields-card">
-                <mat-card-content>
-                  <div class="product-fields-list">
-                    <div *ngFor="let field of objectKeys(finding.ProductFields)" class="product-field-item">
-                      <div class="product-field-label">{{ formatProductFieldKey(field) }}:</div>
-                      <div class="product-field-value">{{ finding.ProductFields[field] }}</div>
-                    </div>
-                  </div>
-                </mat-card-content>
-              </mat-card>
-            </div>
-
-            <!-- Compliance Details -->
-            <div class="detail-section" *ngIf="finding.Compliance && hasContent(finding.Compliance)">
-              <h3>Compliance Information</h3>
-              <mat-card class="compliance-card">
-                <mat-card-content>
-                  <div class="compliance-details">
-                    <div *ngIf="finding.Compliance.Status" class="compliance-item">
-                      <label>Status:</label>
-                      <mat-chip [class]="'compliance-' + finding.Compliance.Status.toLowerCase()">
-                        {{ finding.Compliance.Status }}
-                      </mat-chip>
-                    </div>
-                    <div *ngIf="finding.Compliance.RelatedRequirements?.length" class="compliance-item">
-                      <label>Related Requirements:</label>
-                      <div class="requirements-list">
-                        <mat-chip *ngFor="let req of finding.Compliance.RelatedRequirements" class="requirement-chip">
-                          {{ req }}
-                        </mat-chip>
-                      </div>
-                    </div>
-                    <div *ngIf="finding.Compliance.StatusReasons?.length" class="compliance-item">
-                      <label>Status Reasons:</label>
-                      <ul class="status-reasons">
-                        <li *ngFor="let reason of finding.Compliance.StatusReasons">{{ reason }}</li>
-                      </ul>
-                    </div>
-                  </div>
-                </mat-card-content>
-              </mat-card>
+            <!-- Technical Details -->
+            <div class="info-block">
+              <h3>Technical Details</h3>
+              <div class="technical-container">
+                <div *ngIf="finding.GeneratorId" class="technical-item">
+                  <strong>Generator ID:</strong>
+                  <span class="monospace-value">{{ finding.GeneratorId }}</span>
+                </div>
+                <div *ngIf="finding.ProductArn" class="technical-item">
+                  <strong>Product ARN:</strong>
+                  <span class="monospace-value">{{ finding.ProductArn }}</span>
+                </div>
+                <div *ngIf="finding.SchemaVersion" class="technical-item">
+                  <strong>Schema Version:</strong>
+                  <span>{{ finding.SchemaVersion }}</span>
+                </div>
+              </div>
             </div>
 
             <!-- Remediation -->
-            <div class="detail-section" *ngIf="finding.Remediation?.Available">
+            <div class="info-block" *ngIf="finding.Remediation?.Available">
               <h3>Remediation</h3>
-              <mat-card class="remediation-card">
-                <mat-card-content>
-                  <p *ngIf="finding.Remediation.Text">{{ finding.Remediation.Text }}</p>
-                  <div class="remediation-actions" *ngIf="finding.Remediation.Url">
-                    <button mat-raised-button color="primary" (click)="openRemediationUrl(finding.Remediation.Url)">
-                      <mat-icon>open_in_new</mat-icon>
-                      View Remediation Guide
-                    </button>
-                  </div>
-                </mat-card-content>
-              </mat-card>
+              <div class="remediation-container">
+                <p *ngIf="finding.Remediation.Text" class="remediation-text">{{ finding.Remediation.Text }}</p>
+                <button mat-raised-button color="primary" *ngIf="finding.Remediation.Url" 
+                        (click)="openRemediationUrl(finding.Remediation.Url)" class="remediation-button">
+                  <mat-icon>open_in_new</mat-icon>
+                  View Remediation Guide
+                </button>
+              </div>
             </div>
           </div>
-        </mat-card-content>
-      </mat-card>
+        </div>
+
+        <!-- Right Sidebar -->
+        <div class="sidebar">
+          <!-- Finding ID -->
+          <div class="sidebar-section">
+            <h3>Finding ID</h3>
+            <div class="sidebar-value copyable">{{ finding.Id }}</div>
+          </div>
+
+          <!-- Types -->
+          <div class="sidebar-section" *ngIf="finding.Types?.length">
+            <h3>Types</h3>
+            <div class="sidebar-value">{{ finding.Types?.[0] }}</div>
+          </div>
+
+          <!-- Workflow Status -->
+          <div class="sidebar-section">
+            <h3>Workflow Status</h3>
+            <div class="sidebar-value">
+              <mat-chip [class]="'status-' + finding.WorkflowStatus.toLowerCase()">
+                {{ finding.WorkflowStatus }}
+              </mat-chip>
+            </div>
+          </div>
+
+          <!-- Record State -->
+          <div class="sidebar-section">
+            <h3>Record state</h3>
+            <div class="sidebar-value">{{ finding.RecordState }}</div>
+          </div>
+
+          <!-- Account ID -->
+          <div class="sidebar-section">
+            <h3>Account ID</h3>
+            <div class="sidebar-value copyable">{{ finding.AccountId }}</div>
+          </div>
+
+          <!-- Account Name -->
+          <div class="sidebar-section" *ngIf="finding.AwsAccountName">
+            <h3>Account name</h3>
+            <div class="sidebar-value">{{ finding.AwsAccountName }}</div>
+          </div>
+
+          <!-- Last updated -->
+          <div class="sidebar-section">
+            <h3>Last updated</h3>
+            <div class="sidebar-value">{{ finding.UpdatedAt | date:'medium' }}</div>
+          </div>
+
+          <!-- Severity -->
+          <div class="sidebar-section">
+            <h3>Severity</h3>
+            <div class="sidebar-value">
+              <mat-chip [class]="'severity-' + finding.Severity.Label.toLowerCase()">
+                {{ finding.Severity.Label }}
+              </mat-chip>
+            </div>
+          </div>
+
+          <!-- Product -->
+          <div class="sidebar-section">
+            <h3>Product</h3>
+            <div class="sidebar-value">{{ finding.Product }}</div>
+          </div>
+
+          <!-- Region -->
+          <div class="sidebar-section">
+            <h3>Region</h3>
+            <div class="sidebar-value">{{ finding.Region }}</div>
+          </div>
+
+          <!-- Generator ID -->
+          <div class="sidebar-section" *ngIf="finding.GeneratorId">
+            <h3>Generator ID</h3>
+            <div class="sidebar-value copyable monospace">{{ finding.GeneratorId }}</div>
+          </div>
+
+          <!-- Created -->
+          <div class="sidebar-section">
+            <h3>Created</h3>
+            <div class="sidebar-value">{{ finding.CreatedAt | date:'medium' }}</div>
+          </div>
+
+          <!-- Company Name -->
+          <div class="sidebar-section" *ngIf="finding.CompanyName">
+            <h3>Company</h3>
+            <div class="sidebar-value">{{ finding.CompanyName }}</div>
+          </div>
+
+          <!-- Schema Version -->
+          <div class="sidebar-section" *ngIf="finding.SchemaVersion">
+            <h3>Schema Version</h3>
+            <div class="sidebar-value">{{ finding.SchemaVersion }}</div>
+          </div>
+
+          <!-- Processed At -->
+          <div class="sidebar-section" *ngIf="finding.ProcessedAt">
+            <h3>Processed</h3>
+            <div class="sidebar-value">{{ finding.ProcessedAt | date:'medium' }}</div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <ng-template #loadingTemplate>
@@ -343,90 +380,168 @@ import { Observable } from 'rxjs';
     </ng-template>
   `,
   styles: [`
-    .detail-container {
-      max-width: 1000px;
-      margin: 0 auto;
-      padding: 20px;
+    .aws-console-layout {
+      min-height: 100vh;
+      background-color: #f9f9f9;
     }
 
-    .header-actions {
-      margin-bottom: 20px;
+    .console-header {
+      background-color: white;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 16px 24px;
     }
 
-    .finding-card {
-      margin-bottom: 20px;
-    }
-
-    .finding-details {
-      margin-top: 16px;
-    }
-
-    .detail-row {
+    .breadcrumb {
       display: flex;
-      gap: 16px;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-    }
-
-    .detail-section {
-      margin-bottom: 32px;
-    }
-
-    .detail-section h3 {
+      align-items: center;
       margin-bottom: 16px;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .back-button {
+      color: #0073bb;
+      padding: 0;
+      min-width: auto;
+      font-size: 14px;
+    }
+
+    .back-button .mat-icon {
+      margin-right: 4px;
+      font-size: 16px;
+    }
+
+    .breadcrumb-separator {
+      margin: 0 8px;
+      color: #999;
+    }
+
+    .breadcrumb-current {
       color: #333;
-      border-bottom: 1px solid #eee;
-      padding-bottom: 8px;
     }
 
-    .detail-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 16px;
+    .finding-title-section {
+      margin-bottom: 20px;
     }
 
-    .detail-item {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    .finding-title {
+      font-size: 24px;
+      font-weight: 400;
+      margin: 0 0 8px 0;
+      color: #232f3e;
+      line-height: 1.3;
     }
 
-    .detail-item label {
-      font-weight: 500;
+    .finding-subtitle {
       color: #666;
       font-size: 14px;
     }
 
-    .detail-item span {
+    .finding-id {
+      font-family: monospace;
+      background-color: #f1f3f3;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 12px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .action-button {
+      background-color: white;
+      border: 1px solid #d5d9dd;
+      color: #232f3e;
+      font-size: 14px;
+      padding: 8px 16px;
+      min-width: auto;
+    }
+
+    .action-button:hover {
+      background-color: #f1f3f3;
+    }
+
+    .action-button .mat-icon {
+      margin-right: 6px;
       font-size: 16px;
     }
 
-    .description {
+    .console-content {
+      display: flex;
+      max-width: 1400px;
+      margin: 0 auto;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    .main-content {
+      flex: 1;
+      background-color: white;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+    }
+
+    .content-section {
+      padding: 24px;
+    }
+
+    .section-header {
+      border-bottom: 1px solid #e0e0e0;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+
+    .section-header h2 {
+      font-size: 18px;
+      font-weight: 500;
+      margin: 0;
+      color: #232f3e;
+    }
+
+    .info-block {
+      margin-bottom: 32px;
+    }
+
+    .info-block h3 {
+      font-size: 16px;
+      font-weight: 500;
+      margin: 0 0 12px 0;
+      color: #232f3e;
+    }
+
+    .description-text {
       line-height: 1.6;
       color: #333;
-      background-color: #f9f9f9;
-      padding: 16px;
-      border-radius: 4px;
-      border-left: 4px solid #2196f3;
+      margin: 0;
+      font-size: 14px;
     }
 
-    .resource-info {
+    .types-container {
       display: flex;
-      align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
-      padding: 12px;
-      background-color: #f5f5f5;
-      border-radius: 4px;
-      font-family: monospace;
     }
 
-    .resources-list {
+    .type-chip {
+      background-color: #e8f4fd;
+      color: #0073bb;
+      font-size: 12px;
+      border: 1px solid #b3d9f2;
+    }
+
+    .resources-container {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 16px;
     }
 
-    .resource-card {
+    .resource-item {
+      padding: 16px;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
       background-color: #fafafa;
     }
 
@@ -437,304 +552,478 @@ import { Observable } from 'rxjs';
       margin-bottom: 8px;
     }
 
+    .resource-type {
+      font-weight: 500;
+      color: #232f3e;
+    }
+
     .resource-id {
       font-family: monospace;
       font-size: 12px;
       color: #666;
       word-break: break-all;
-    }
-
-    .region-chip {
-      font-size: 11px;
-      min-height: 20px;
-      line-height: 20px;
-    }
-
-    .remediation-card {
-      background-color: #e8f5e8;
-      border-left: 4px solid #4caf50;
-    }
-
-    .remediation-actions {
-      margin-top: 16px;
-    }
-
-    .loading-container {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 40px;
-    }
-
-    .loading-container p {
-      margin-top: 16px;
-    }
-
-    /* Severity chips */
-    .severity-critical {
-      background-color: #f44336;
-      color: white;
-    }
-
-    .severity-high {
-      background-color: #ff9800;
-      color: white;
-    }
-
-    .severity-medium {
-      background-color: #ffeb3b;
-      color: black;
-    }
-
-    .severity-low {
-      background-color: #4caf50;
-      color: white;
-    }
-
-    /* Status chips */
-    .status-new {
-      background-color: #2196f3;
-      color: white;
-    }
-
-    .status-notified {
-      background-color: #ff9800;
-      color: white;
-    }
-
-    .status-resolved {
-      background-color: #4caf50;
-      color: white;
-    }
-
-    .status-suppressed {
-      background-color: #9e9e9e;
-      color: white;
-    }
-
-    /* Compliance chips */
-    .compliance-passed {
-      background-color: #4caf50;
-      color: white;
-    }
-
-    .compliance-failed {
-      background-color: #f44336;
-      color: white;
-    }
-
-    .compliance-warning {
-      background-color: #ff9800;
-      color: white;
-    }
-
-    .compliance-not_available {
-      background-color: #9e9e9e;
-      color: white;
-    }
-
-    .monospace {
-      font-family: 'Courier New', monospace;
-      font-size: 12px;
-      background-color: #f5f5f5;
-      padding: 2px 4px;
-      border-radius: 3px;
-    }
-
-    .types-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .type-chip, .provider-type-chip {
-      background-color: #e3f2fd;
-      color: #1976d2;
-      font-size: 11px;
+      margin-bottom: 12px;
     }
 
     .resource-tags {
       margin-top: 12px;
     }
 
-    .resource-tags h4 {
-      margin: 0 0 8px 0;
-      font-size: 14px;
-      color: #666;
+    .resource-tags strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: #232f3e;
     }
 
-    .tags-grid {
+    .tags-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 4px;
+      gap: 6px;
     }
 
-    .tag-chip {
-      background-color: #f0f0f0;
+    .tag-item {
+      background-color: #f1f3f3;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
       color: #333;
-      font-size: 10px;
-      min-height: 18px;
-      line-height: 18px;
     }
 
-    .resource-details {
-      margin-top: 12px;
-    }
-
-    .resource-details h4 {
-      margin: 0 0 8px 0;
-      font-size: 14px;
-      color: #666;
-    }
-
-    .resource-details-list {
+    .compliance-container {
       display: flex;
       flex-direction: column;
+      gap: 12px;
+    }
+
+    .compliance-status {
+      display: flex;
+      align-items: center;
       gap: 8px;
     }
 
-    .resource-detail-item {
-      padding: 8px;
-      background-color: #f8f9fa;
-      border-radius: 4px;
-      border-left: 2px solid #28a745;
-    }
-
-    .resource-detail-label {
-      font-weight: 600;
-      font-size: 11px;
-      color: #495057;
-      word-break: break-all;
-      white-space: pre-line;
-      margin-bottom: 4px;
-    }
-
-    .resource-detail-value {
-      font-family: monospace;
-      font-size: 10px;
-      color: #212529;
-      background-color: #fff;
-      padding: 4px;
-      border-radius: 2px;
-      border: 1px solid #ddd;
-      word-break: break-all;
-    }
-
-    .details-content {
-      background-color: #fafafa;
-      padding: 8px;
-      border-radius: 4px;
-      border-left: 3px solid #2196f3;
-    }
-
-    .detail-row-item {
-      display: flex;
-      margin-bottom: 4px;
-      font-size: 12px;
-    }
-
-    .detail-row-item strong {
-      min-width: 120px;
-      margin-right: 8px;
-      color: #666;
-    }
-
-    .provider-card, .product-fields-card, .compliance-card {
-      background-color: #fafafa;
-      border-left: 4px solid #2196f3;
-    }
-
-    .provider-details, .compliance-details {
+    .compliance-requirements {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-    }
-
-    .provider-item, .compliance-item {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .provider-item label, .compliance-item label {
-      font-weight: 500;
-      color: #666;
-      font-size: 14px;
-    }
-
-    .severity-details {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 12px;
-    }
-
-    .severity-details span {
-      background-color: #e8f5e8;
-      padding: 4px 8px;
-      border-radius: 4px;
-    }
-
-    .product-fields-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 12px;
-    }
-
-    .product-fields-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .product-field-item {
-      padding: 8px;
-      background-color: #f8f9fa;
-      border-radius: 4px;
-      border-left: 2px solid #007bff;
-    }
-
-    .product-field-label {
-      font-weight: 600;
-      font-size: 11px;
-      word-break: break-all;
-      white-space: pre-line;
-      margin-bottom: 4px;
-    }
-
-    .product-field-value {
-      font-family: monospace;
-      font-size: 10px;
-      background-color: #fff;
-      padding: 4px;
-      border-radius: 2px;
-      border: 1px solid #ddd;
-      word-break: break-all;
+      gap: 6px;
     }
 
     .requirements-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 4px;
+      gap: 6px;
     }
 
     .requirement-chip {
       background-color: #fff3e0;
       color: #f57c00;
       font-size: 11px;
+      border: 1px solid #ffcc80;
     }
 
-    .status-reasons {
+    .remediation-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .remediation-button {
+      align-self: flex-start;
+      background-color: #0073bb;
+      color: white;
+    }
+
+    .remediation-text {
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+
+    .threat-container {
+      background-color: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 16px;
+    }
+
+    .threat-section {
+      margin-bottom: 24px;
+    }
+
+    .threat-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .threat-section h4 {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 12px 0;
+      color: #232f3e;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .threat-details {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .threat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px;
+      background-color: white;
+      border-radius: 4px;
+      border-left: 3px solid #ff9900;
+    }
+
+    .threat-label {
+      font-weight: 600;
+      font-size: 12px;
+      color: #232f3e;
+    }
+
+    .threat-value {
+      font-size: 13px;
+      color: #333;
+      word-break: break-all;
+      font-family: 'Courier New', monospace;
+      background-color: #f8f9fa;
+      padding: 4px 6px;
+      border-radius: 3px;
+      border: 1px solid #e9ecef;
+    }
+
+    .provider-container {
+      background-color: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 16px;
+    }
+
+    .provider-item {
+      margin-bottom: 12px;
+    }
+
+    .provider-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .provider-types {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .provider-type-chip {
+      background-color: #e8f4fd;
+      color: #0073bb;
+      font-size: 11px;
+      border: 1px solid #b3d9f2;
+    }
+
+    .provider-severity {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .provider-severity span {
+      background-color: #f1f3f3;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    .technical-container {
+      background-color: #fafafa;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 16px;
+    }
+
+    .technical-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+
+    .technical-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .monospace-value {
+      font-family: monospace;
+      background-color: #f1f3f3;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    .compliance-reasons {
+      margin-top: 12px;
+    }
+
+    .status-reasons-list {
       margin: 4px 0 0 16px;
       padding: 0;
     }
 
-    .status-reasons li {
+    .status-reasons-list li {
       margin-bottom: 4px;
       font-size: 12px;
       color: #666;
+    }
+
+    .resource-details-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .resource-details-sections {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .resource-detail-section {
+      background-color: white;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      padding: 12px;
+    }
+
+    .detail-section-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0 0 8px 0;
+      color: #232f3e;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .resource-detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px;
+      background-color: #f8f9fa;
+      border-radius: 3px;
+      border-left: 2px solid #28a745;
+    }
+
+    .detail-key {
+      font-weight: 600;
+      font-size: 11px;
+      color: #495057;
+    }
+
+    .resource-details-simple {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .debug-info {
+      background: #f0f0f0;
+      padding: 8px;
+      margin: 8px 0;
+      font-size: 12px;
+      border-radius: 4px;
+      border: 1px solid #ddd;
+    }
+
+    .sidebar {
+      width: 300px;
+      background-color: white;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      padding: 24px;
+      height: fit-content;
+    }
+
+    .sidebar-section {
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .sidebar-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+    }
+
+    .sidebar-section h3 {
+      font-size: 13px;
+      font-weight: 500;
+      margin: 0 0 8px 0;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .sidebar-value {
+      font-size: 14px;
+      color: #232f3e;
+      word-break: break-all;
+    }
+
+    .copyable {
+      font-family: monospace;
+      background-color: #f1f3f3;
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid #d5d9dd;
+      font-size: 12px;
+    }
+
+    .monospace {
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    .region-chip {
+      background-color: #e8f4fd;
+      color: #0073bb;
+      font-size: 11px;
+      border: 1px solid #b3d9f2;
+      min-height: 20px;
+      line-height: 20px;
+    }
+
+    /* Severity chips */
+    .severity-critical {
+      background-color: #d13212;
+      color: white;
+      border: 1px solid #d13212;
+    }
+
+    .severity-high {
+      background-color: #ff9900;
+      color: white;
+      border: 1px solid #ff9900;
+    }
+
+    .severity-medium {
+      background-color: #ff9900;
+      color: white;
+      border: 1px solid #ff9900;
+    }
+
+    .severity-low {
+      background-color: #1d8102;
+      color: white;
+      border: 1px solid #1d8102;
+    }
+
+    .severity-informational {
+      background-color: #0073bb;
+      color: white;
+      border: 1px solid #0073bb;
+    }
+
+    /* Status chips */
+    .status-new {
+      background-color: #0073bb;
+      color: white;
+      border: 1px solid #0073bb;
+    }
+
+    .status-notified {
+      background-color: #ff9900;
+      color: white;
+      border: 1px solid #ff9900;
+    }
+
+    .status-resolved {
+      background-color: #1d8102;
+      color: white;
+      border: 1px solid #1d8102;
+    }
+
+    .status-suppressed {
+      background-color: #879596;
+      color: white;
+      border: 1px solid #879596;
+    }
+
+    /* Compliance chips */
+    .compliance-passed {
+      background-color: #1d8102;
+      color: white;
+      border: 1px solid #1d8102;
+    }
+
+    .compliance-failed {
+      background-color: #d13212;
+      color: white;
+      border: 1px solid #d13212;
+    }
+
+    .compliance-warning {
+      background-color: #ff9900;
+      color: white;
+      border: 1px solid #ff9900;
+    }
+
+    .compliance-not_available {
+      background-color: #879596;
+      color: white;
+      border: 1px solid #879596;
+    }
+
+    .loading-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 400px;
+      background-color: white;
+    }
+
+    .loading-container p {
+      margin-top: 16px;
+      color: #666;
+    }
+
+    /* Responsive design */
+    @media (max-width: 1024px) {
+      .console-content {
+        flex-direction: column;
+        padding: 16px;
+      }
+
+      .sidebar {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .console-header {
+        padding: 12px 16px;
+      }
+
+      .finding-title {
+        font-size: 20px;
+      }
+
+      .header-actions {
+        flex-direction: column;
+      }
+
+      .action-button {
+        width: 100%;
+        justify-content: center;
+      }
     }
   `]
 })
@@ -754,6 +1043,13 @@ export class FindingDetailComponent implements OnInit {
     const findingId = this.route.snapshot.paramMap.get('id');
     if (findingId) {
       this.finding$ = this.findingsService.getFindingById(findingId);
+      
+      // DEBUG: Log the finding data
+      this.finding$.subscribe(finding => {
+        console.log('🔍 DEBUG: Finding data received:', finding);
+        console.log('🔍 DEBUG: ProductFields:', finding?.ProductFields);
+        console.log('🔍 DEBUG: ProductFields keys:', finding?.ProductFields ? Object.keys(finding.ProductFields) : 'No ProductFields');
+      });
     }
   }
 
@@ -832,6 +1128,71 @@ export class FindingDetailComponent implements OnInit {
     return result;
   }
 
+  getResourceDetailSections(details: any): Array<{title: string, details: Array<{key: string, value: string}>}> {
+    if (!details) return [];
+    
+    const sections: Array<{title: string, details: Array<{key: string, value: string}>}> = [];
+    
+    // Process each top-level section (e.g., AwsIamAccessKey, AwsS3Bucket)
+    for (const [sectionKey, sectionValue] of Object.entries(details)) {
+      if (sectionValue && typeof sectionValue === 'object') {
+        const sectionDetails: Array<{key: string, value: string}> = [];
+        
+        const processSection = (obj: any, prefix: string = '') => {
+          for (const [key, value] of Object.entries(obj)) {
+            const fullKey = prefix ? `${prefix}.${key}` : key;
+            
+            if (value && typeof value === 'object' && !Array.isArray(value)) {
+              processSection(value, fullKey);
+            } else {
+              const formattedValue = this.formatDetailValue(value);
+              if (formattedValue && formattedValue.trim() !== '') {
+                sectionDetails.push({ 
+                  key: this.formatResourceDetailKey(fullKey), 
+                  value: formattedValue 
+                });
+              }
+            }
+          }
+        };
+        
+        processSection(sectionValue);
+        
+        if (sectionDetails.length > 0) {
+          sections.push({
+            title: this.formatResourceSectionTitle(sectionKey),
+            details: sectionDetails
+          });
+        }
+      }
+    }
+    
+    return sections;
+  }
+
+  getAllResourceDetails(details: any): Array<{key: string, value: string}> {
+    if (!details) return [];
+    
+    const result: Array<{key: string, value: string}> = [];
+    
+    const processObject = (obj: any, prefix: string = '') => {
+      for (const [key, value] of Object.entries(obj)) {
+        const fullKey = prefix ? `${prefix} → ${key}` : key;
+        
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          processObject(value, fullKey);
+        } else {
+          const formattedValue = this.formatSimpleValue(value);
+          // Show all values, even empty ones
+          result.push({ key: fullKey, value: formattedValue || '(empty)' });
+        }
+      }
+    };
+    
+    processObject(details);
+    return result;
+  }
+
   formatDetailValue(value: any): string {
     if (value === null || value === undefined) {
       return '<em>null</em>';
@@ -858,6 +1219,244 @@ export class FindingDetailComponent implements OnInit {
               .replace(/Action/g, '\nAction')
               .replace(/Principal/g, '\nPrincipal')
               .replace(/Type/g, '\nType');
+  }
+
+  formatThreatFieldKey(key: string): string {
+    // Format threat field keys for better readability
+    const keyMappings: { [key: string]: string } = {
+      'action/actionType': 'Action type',
+      'action/awsApiCallAction/api': 'API',
+      'action/awsApiCallAction/serviceName': 'Service name',
+      'action/awsApiCallAction/callerType': 'Caller type',
+      'action/awsApiCallAction/remoteIpDetails/ipAddressV4': 'IP address',
+      'action/awsApiCallAction/remoteIpDetails/organization/asn': 'ASN',
+      'action/awsApiCallAction/remoteIpDetails/organization/asnOrg': 'ASN Organization',
+      'action/awsApiCallAction/remoteIpDetails/organization/isp': 'ISP',
+      'action/awsApiCallAction/remoteIpDetails/organization/org': 'Organization',
+      'action/awsApiCallAction/remoteIpDetails/country/countryName': 'Country',
+      'action/awsApiCallAction/remoteIpDetails/city/cityName': 'City',
+      'action/awsApiCallAction/remoteIpDetails/geoLocation/lat': 'Latitude',
+      'action/awsApiCallAction/remoteIpDetails/geoLocation/lon': 'Longitude',
+      'action/awsApiCallAction/affectedResources': 'Affected resources',
+      'aws/inspector/AssessmentTemplateName': 'Assessment Template',
+      'aws/inspector/AssessmentTargetName': 'Assessment Target',
+      'aws/inspector/RulesPackageName': 'Rules Package'
+    };
+
+    return keyMappings[key] || this.formatGenericKey(key);
+  }
+
+  formatThreatFieldValue(value: any): string {
+    if (value === null || value === undefined) {
+      return 'N/A';
+    }
+    if (typeof value === 'object') {
+      return JSON.stringify(value, null, 2);
+    }
+    return String(value);
+  }
+
+  formatGenericKey(key: string): string {
+    // Convert camelCase or snake_case to readable format
+    return key
+      .replace(/([A-Z])/g, ' $1')
+      .replace(/_/g, ' ')
+      .replace(/\//g, ' / ')
+      .replace(/\b\w/g, l => l.toUpperCase())
+      .trim();
+  }
+
+  getActionDetails(productFields: any): Array<{label: string, value: string}> {
+    const actionDetails: Array<{label: string, value: string}> = [];
+    
+    for (const [key, value] of Object.entries(productFields)) {
+      if (key.includes('action/') || key.includes('api') || key.includes('service')) {
+        const label = this.formatProductFieldLabel(key);
+        const formattedValue = this.formatProductFieldValue(value);
+        if (formattedValue && formattedValue !== 'N/A' && formattedValue.trim() !== '') {
+          actionDetails.push({ label, value: formattedValue });
+        }
+      }
+    }
+    
+    return actionDetails;
+  }
+
+  getNetworkDetails(productFields: any): Array<{label: string, value: string}> {
+    const networkDetails: Array<{label: string, value: string}> = [];
+    
+    for (const [key, value] of Object.entries(productFields)) {
+      if (key.includes('remoteIp') || key.includes('ipAddress') || key.includes('country') || 
+          key.includes('city') || key.includes('organization') || key.includes('geoLocation') ||
+          key.includes('asn') || key.includes('isp')) {
+        const label = this.formatProductFieldLabel(key);
+        const formattedValue = this.formatProductFieldValue(value);
+        if (formattedValue && formattedValue !== 'N/A' && formattedValue.trim() !== '') {
+          networkDetails.push({ label, value: formattedValue });
+        }
+      }
+    }
+    
+    return networkDetails;
+  }
+
+  getBehavioralDetails(productFields: any): Array<{label: string, value: string}> {
+    const behavioralDetails: Array<{label: string, value: string}> = [];
+    
+    for (const [key, value] of Object.entries(productFields)) {
+      if (key.includes('profiledBehavior') || key.includes('authenticationMethod')) {
+        const label = this.formatProductFieldLabel(key);
+        const formattedValue = this.formatProductFieldValue(value);
+        if (formattedValue && formattedValue !== 'N/A' && formattedValue.trim() !== '') {
+          behavioralDetails.push({ label, value: formattedValue });
+        }
+      }
+    }
+    
+    return behavioralDetails;
+  }
+
+  getAnomalyDetails(productFields: any): Array<{label: string, value: string}> {
+    const anomalyDetails: Array<{label: string, value: string}> = [];
+    
+    for (const [key, value] of Object.entries(productFields)) {
+      if (key.includes('anomal') || key.includes('unusual') || key.includes('rare')) {
+        const label = this.formatProductFieldLabel(key);
+        const formattedValue = this.formatProductFieldValue(value);
+        if (formattedValue && formattedValue !== 'N/A' && formattedValue.trim() !== '') {
+          anomalyDetails.push({ label, value: formattedValue });
+        }
+      }
+    }
+    
+    return anomalyDetails;
+  }
+
+  getOtherProductFields(productFields: any): Array<{label: string, value: string}> {
+    const otherDetails: Array<{label: string, value: string}> = [];
+    
+    for (const [key, value] of Object.entries(productFields)) {
+      // Skip fields that are already categorized
+      if (!key.includes('action/') && !key.includes('api') && !key.includes('service') &&
+          !key.includes('remoteIp') && !key.includes('ipAddress') && !key.includes('country') && 
+          !key.includes('city') && !key.includes('organization') && !key.includes('geoLocation') &&
+          !key.includes('asn') && !key.includes('isp') && !key.includes('profiledBehavior') && 
+          !key.includes('authenticationMethod') && !key.includes('anomal') && 
+          !key.includes('unusual') && !key.includes('rare')) {
+        
+        const label = this.formatProductFieldLabel(key);
+        const formattedValue = this.formatProductFieldValue(value);
+        if (formattedValue && formattedValue !== 'N/A' && formattedValue.trim() !== '') {
+          otherDetails.push({ label, value: formattedValue });
+        }
+      }
+    }
+    
+    return otherDetails;
+  }
+
+  formatProductFieldLabel(key: string): string {
+    // Handle GuardDuty specific field names
+    const labelMappings: { [key: string]: string } = {
+      'aws/guardduty/service/action/actionType': 'Action Type',
+      'aws/guardduty/service/action/awsApiCallAction/api': 'API Call',
+      'aws/guardduty/service/action/awsApiCallAction/serviceName': 'Service Name',
+      'aws/guardduty/service/action/awsApiCallAction/callerType': 'Caller Type',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/ipAddressV4': 'IP Address',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/organization/asn': 'ASN',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/organization/asnOrg': 'ASN Organization',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/organization/isp': 'ISP',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/organization/org': 'Organization',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/country/countryName': 'Country',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/city/cityName': 'City',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/geoLocation/lat': 'Latitude',
+      'aws/guardduty/service/action/awsApiCallAction/remoteIpDetails/geoLocation/lon': 'Longitude',
+      'aws/guardduty/service/additionalInfo/authenticationMethod': 'Authentication Method',
+      'aws/guardduty/service/additionalInfo/anomalies/anomalousAPIs': 'Anomalous APIs',
+      'aws/guardduty/service/action/awsApiCallAction/affectedResources/AWS::S3::Bucket': 'Affected S3 Bucket'
+    };
+
+    if (labelMappings[key]) {
+      return labelMappings[key];
+    }
+
+    // Generic formatting for other keys
+    return key
+      .replace(/aws\/guardduty\/service\//g, '')
+      .replace(/additionalInfo\//g, '')
+      .replace(/profiledBehavior\//g, '')
+      .replace(/action\/awsApiCallAction\//g, '')
+      .replace(/remoteIpDetails\//g, '')
+      .replace(/organization\//g, '')
+      .replace(/geoLocation\//g, '')
+      .replace(/\//g, ' ')
+      .replace(/([A-Z])/g, ' $1')
+      .replace(/_/g, ' ')
+      .split(' ')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ')
+      .trim();
+  }
+
+  formatSimpleKey(key: string): string {
+    // Simple key formatting - just make it readable
+    return key
+      .replace(/aws\/guardduty\/service\//g, '')
+      .replace(/additionalInfo\//g, '')
+      .replace(/action\/awsApiCallAction\//g, '')
+      .replace(/remoteIpDetails\//g, '')
+      .replace(/\//g, ' → ')
+      .replace(/([A-Z])/g, ' $1')
+      .trim();
+  }
+
+  formatSimpleValue(value: any): string {
+    if (value === null || value === undefined) {
+      return 'N/A';
+    }
+    
+    if (typeof value === 'object') {
+      return JSON.stringify(value, null, 2);
+    }
+    
+    // Don't filter out empty strings - they might be meaningful
+    return String(value);
+  }
+
+  formatProductFieldValue(value: any): string {
+    if (value === null || value === undefined || value === '') {
+      return '';
+    }
+    
+    if (typeof value === 'object') {
+      return JSON.stringify(value, null, 2);
+    }
+    
+    const stringValue = String(value).trim();
+    
+    // Don't show empty strings
+    if (stringValue === '') {
+      return '';
+    }
+    
+    return stringValue;
+  }
+
+  formatResourceSectionTitle(sectionKey: string): string {
+    // Convert AWS resource type names to readable titles
+    const titleMappings: { [key: string]: string } = {
+      'AwsIamAccessKey': 'IAM Access Key Details',
+      'AwsS3Bucket': 'S3 Bucket Details',
+      'AwsEc2Instance': 'EC2 Instance Details',
+      'AwsEc2SecurityGroup': 'Security Group Details',
+      'AwsEc2Subnet': 'Subnet Details',
+      'AwsEc2Vpc': 'VPC Details',
+      'AwsCloudTrailTrail': 'CloudTrail Details',
+      'AwsRdsDbInstance': 'RDS Instance Details',
+      'AwsLambdaFunction': 'Lambda Function Details'
+    };
+
+    return titleMappings[sectionKey] || sectionKey.replace(/([A-Z])/g, ' $1').trim();
   }
 
   downloadFindingAsJson(finding: SecurityHubFinding): void {
