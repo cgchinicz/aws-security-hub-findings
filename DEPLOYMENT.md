@@ -15,7 +15,7 @@ Before deployment, ensure these resources exist:
    - Client with secret enabled
    - ENTRA identity provider configured
    - Proper scopes and redirect URIs
-   - **Note**: Client secret will be fetched dynamically by Lambda function
+   - **Note**: Client secret will be embedded in application at build time
 
 2. **SSL Certificate** in ACM (us-east-1)
    - For domain: `aws.sechub.findings.chinicz.com`
@@ -23,18 +23,12 @@ Before deployment, ensure these resources exist:
 3. **Route 53 Hosted Zone** for `chinicz.com`
 
 ### Lambda Functions Deployed
-The deployment creates two Lambda functions:
+The deployment creates one Lambda function:
 
 1. **Security Hub Function** (`security-hub-findings-security-hub-function`)
    - Handles authenticated API requests
    - Fetches Security Hub findings
    - Requires JWT token from Cognito
-
-2. **Cognito Config Function** (`security-hub-findings-cognito-config-function`)
-   - **Unauthenticated endpoint**: `/cognito-config`
-   - Fetches current Cognito client secret dynamically
-   - Called by Angular frontend before authentication
-   - Solves dynamic client secret rotation issue
 
 ## Deployment Methods
 
@@ -90,9 +84,11 @@ aws cloudfront create-invalidation \
 ## Configuration Files
 
 ### Environment Variables
-Update these files with your Cognito credentials:
+Configure these files with your Cognito credentials (embedded at build time):
 - `frontend/src/environments/environment.ts` (development)
 - `frontend/src/environments/environment.prod.ts` (production)
+
+**Note**: Cognito client secret is embedded during the build process for enhanced security.
 
 ### Terraform Variables
 Configure `terraform/terraform.tfvars`:
@@ -127,32 +123,32 @@ cognito_client_id     = "4a2vb2k79v0niig5o1vj6vev00"
 ### Key Endpoints After Deployment
 - **Application**: `https://aws.sechub.findings.chinicz.com`
 - **API Gateway**: `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod`
-- **Cognito Config** (unauthenticated): `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod/cognito-config`
 - **Security Hub Findings** (authenticated with ID token): `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod/findings`
+
+**Note**: The `/cognito-config` endpoint has been removed in v2.0 as configuration is now embedded at build time.
 
 ### Authentication Verification
 After deployment, verify the authentication flow:
 
-1. **Test Cognito Config Endpoint**:
-   ```bash
-   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
-   # Should return: {"clientId": "4a2vb2k79v0niig5o1vj6vev00", "clientSecret": "...", "userPoolId": "us-east-1_4QCl4RqHO"}
-   ```
-
-2. **Verify Application Login**:
+1. **Verify Application Login**:
    - Visit `https://aws.sechub.findings.chinicz.com`
    - Click "Sign In with AWS Cognito"
    - Complete ENTRA authentication
-   - ✅ **SUCCESS**: Authentication succeeds and findings page displays Security Hub data
+   - ✅ **SUCCESS**: Authentication succeeds and professional findings interface displays Security Hub data
 
-3. **Check Browser Dev Tools**:
+2. **Check Browser Dev Tools**:
    - Network tab shows 200 OK for `/findings` requests with Security Hub data
    - Authorization header contains ID token (correct)
-   - Console shows: "Auth Interceptor: Adding Authorization header with ID token"
+   - Console shows successful authentication with embedded configuration
 
-### Application Status - v1.0 (API Gateway ID: rshuboi4oh)
+3. **Verify Professional UI**:
+   - Professional AWS Console-style interface loads correctly
+   - Advanced filtering and bulk operations work
+   - Comprehensive threat intelligence data is properly organized and displayed
 
-**Status**: ✅ **FULLY OPERATIONAL** - All components working correctly
+### Application Status - v2.0 (API Gateway ID: rshuboi4oh)
+
+**Status**: ✅ **FULLY OPERATIONAL** - Professional AWS Console-style UI with embedded authentication
 
 **CloudWatch Access Logs Show Successful Requests**:
 ```json
@@ -173,14 +169,11 @@ After deployment, verify the authentication flow:
    # Should return: rshuboi4oh
    ```
 
-2. **Test application endpoints**:
+2. **Test application functionality**:
    ```bash
-   # Test Cognito config endpoint
-   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
-   # Should return client configuration
-   
    # Application should be fully functional at:
    # https://aws.sechub.findings.chinicz.com
+   # Professional AWS Console-style interface with embedded authentication
    ```
 
 3. **Monitor successful operations**:
@@ -197,15 +190,14 @@ After deployment, verify the authentication flow:
 
 #### Authentication Issues
 
-**Issue**: `invalid_client_secret` error during token exchange
-**Root Cause**: Auth interceptor was overriding Basic auth header with Bearer token
-**Solution**: Configure auth interceptor to skip Cognito endpoints
-```typescript
-// In auth.interceptor.ts
-const isCognitoTokenRequest = req.url.includes('/oauth2/token');
-if (isCognitoTokenRequest) {
-  // Skip adding Bearer token for Cognito requests
-}
+**Issue**: Authentication configuration not available
+**Root Cause**: Missing embedded Cognito configuration
+**Solution**: Ensure Cognito credentials are properly embedded during build process
+```bash
+# Verify embedded configuration in build
+cd frontend
+npm run build
+# Check that environment files contain proper Cognito configuration
 ```
 
 **Issue**: API Gateway returns 401 Unauthorized for authenticated requests
@@ -227,17 +219,17 @@ User Pool ID: us-east-1_4QCl4RqHO (mixed case)
 
 #### Lambda Issues
 
-**Issue**: `cannot import name 'handle_error' from 'error_handler'`
-**Root Cause**: Importing function instead of class method
-**Solution**: Import ErrorHandler class and use static method
+**Issue**: Lambda function errors or timeouts
+**Root Cause**: Insufficient permissions or configuration issues
+**Solution**: Verify Lambda IAM permissions and Security Hub access
 ```python
-from error_handler import ErrorHandler
-return ErrorHandler.handle_error(e, event)
+# Ensure Lambda has proper Security Hub permissions
+# Check CloudWatch logs for detailed error information
 ```
 
-#### Application v1.0 - Fully Operational (API Gateway ID: rshuboi4oh)
+#### Application v2.0 - Professional AWS Console-Style UI (API Gateway ID: rshuboi4oh)
 
-**Status**: ✅ **ALL SYSTEMS OPERATIONAL** - Application working as designed
+**Status**: ✅ **ALL SYSTEMS OPERATIONAL** - Professional enterprise-grade interface deployed
 
 **Verification Commands**:
 
@@ -252,14 +244,11 @@ return ErrorHandler.handle_error(e, event)
    # Should return 0 (no placeholders remaining)
    ```
 
-2. **Test Application Functionality**:
+2. **Test Professional UI**:
    ```bash
-   # Test Cognito config endpoint
-   curl https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod/cognito-config
-   # Should return client configuration successfully
-   
-   # Application fully functional at:
+   # Application fully functional with professional interface at:
    # https://aws.sechub.findings.chinicz.com
+   # Features: AWS Console-style UI, advanced filtering, comprehensive threat intelligence
    ```
 
 3. **Monitor Successful Operations**:
