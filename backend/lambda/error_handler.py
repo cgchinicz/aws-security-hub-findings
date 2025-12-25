@@ -262,8 +262,8 @@ class RequestValidator:
         if 'maxResults' in params:
             try:
                 max_results = int(params['maxResults'])
-                if max_results < 1 or max_results > 100:
-                    raise ValidationError("maxResults must be between 1 and 100")
+                if max_results < 1 or max_results > 200:
+                    raise ValidationError("maxResults must be between 1 and 200")
             except ValueError:
                 raise ValidationError("maxResults must be a valid integer")
         

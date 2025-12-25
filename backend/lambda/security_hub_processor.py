@@ -32,6 +32,7 @@ class SecurityHubProcessor:
     def get_findings(self, query_params: Dict[str, str]) -> Dict[str, Any]:
         """
         Fetch findings from AWS Security Hub API.
+        Supports fetching more than 100 findings through pagination.
         
         Args:
             query_params: Query parameters for filtering findings
@@ -46,51 +47,14 @@ class SecurityHubProcessor:
             # Build filters for Security Hub API
             filters = self.build_filters(validated_params)
             
-            # Prepare API call parameters
-            api_params = {
-                'MaxResults': validated_params.get('maxResults', 100)
-            }
+            # Determine how many results to fetch
+            requested_max_results = validated_params.get('maxResults', 100)
             
-            # Add filters if any
-            if filters:
-                api_params['Filters'] = filters
-            
-            # Add pagination token if provided
-            if 'nextToken' in validated_params:
-                api_params['NextToken'] = validated_params['nextToken']
-            
-            logger.info(f"Calling Security Hub get_findings with params: {json.dumps(api_params, default=str)}")
-            
-            # Call Security Hub API
-            response = self.security_hub.get_findings(**api_params)
-            
-            logger.info(f"Security Hub API returned {len(response.get('Findings', []))} findings")
-            
-            # Process the findings
-            raw_findings = response.get('Findings', [])
-            processed_findings = self.process_findings(raw_findings)
-            
-            logger.info(f"Processed {len(processed_findings)} findings successfully")
-            
-            # Build response
-            result = {
-                'findings': processed_findings,
-                'count': len(processed_findings),
-                'totalCount': len(processed_findings),  # Note: Security Hub doesn't provide total count
-                'timestamp': datetime.utcnow().isoformat() + 'Z',
-                'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
-            }
-            
-            logger.info(f"Returning response with {result['count']} findings")
-            
-            # Add pagination token if present
-            if 'NextToken' in response:
-                result['nextToken'] = response['NextToken']
-                result['hasMore'] = True
+            # If requesting more than 100, we need to paginate
+            if requested_max_results > 100:
+                return self._get_findings_paginated(filters, requested_max_results, validated_params.get('nextToken'))
             else:
-                result['hasMore'] = False
-            
-            return result
+                return self._get_findings_single(filters, requested_max_results, validated_params.get('nextToken'))
             
         except ClientError as e:
             error_code = e.response['Error']['Code']
@@ -121,6 +85,130 @@ class SecurityHubProcessor:
                 'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
                 'error': f'Internal error: {str(e)}'
             }
+
+    def _get_findings_single(self, filters: Dict[str, Any], max_results: int, next_token: str = None) -> Dict[str, Any]:
+        """Fetch findings with a single API call (max 100 results)."""
+        
+        # Prepare API call parameters
+        api_params = {
+            'MaxResults': max_results
+        }
+        
+        # Add filters if any
+        if filters:
+            api_params['Filters'] = filters
+        
+        # Add pagination token if provided
+        if next_token:
+            api_params['NextToken'] = next_token
+        
+        logger.info(f"Calling Security Hub get_findings with params: {json.dumps(api_params, default=str)}")
+        
+        # Call Security Hub API
+        response = self.security_hub.get_findings(**api_params)
+        
+        logger.info(f"Security Hub API returned {len(response.get('Findings', []))} findings")
+        
+        # Process the findings
+        raw_findings = response.get('Findings', [])
+        processed_findings = self.process_findings(raw_findings)
+        
+        logger.info(f"Processed {len(processed_findings)} findings successfully")
+        
+        # Build response
+        result = {
+            'findings': processed_findings,
+            'count': len(processed_findings),
+            'totalCount': len(processed_findings),
+            'timestamp': datetime.utcnow().isoformat() + 'Z',
+            'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+        }
+        
+        # Add pagination token if present
+        if 'NextToken' in response:
+            result['nextToken'] = response['NextToken']
+            result['hasMore'] = True
+        else:
+            result['hasMore'] = False
+        
+        return result
+
+    def _get_findings_paginated(self, filters: Dict[str, Any], max_results: int, next_token: str = None) -> Dict[str, Any]:
+        """Fetch findings with multiple API calls to get more than 100 results."""
+        
+        all_findings = []
+        current_token = next_token
+        remaining_results = max_results
+        
+        logger.info(f"Fetching {max_results} findings through pagination")
+        
+        while remaining_results > 0:
+            # Determine how many to fetch in this batch (max 100 per API call)
+            batch_size = min(remaining_results, 100)
+            
+            # Prepare API call parameters
+            api_params = {
+                'MaxResults': batch_size
+            }
+            
+            # Add filters if any
+            if filters:
+                api_params['Filters'] = filters
+            
+            # Add pagination token if provided
+            if current_token:
+                api_params['NextToken'] = current_token
+            
+            logger.info(f"Calling Security Hub get_findings (batch) with params: {json.dumps(api_params, default=str)}")
+            
+            # Call Security Hub API
+            response = self.security_hub.get_findings(**api_params)
+            
+            # Get findings from this batch
+            batch_findings = response.get('Findings', [])
+            logger.info(f"Security Hub API returned {len(batch_findings)} findings in this batch")
+            
+            # Add to our collection
+            all_findings.extend(batch_findings)
+            remaining_results -= len(batch_findings)
+            
+            # Check if there are more results
+            if 'NextToken' in response:
+                current_token = response['NextToken']
+                
+                # If we got fewer findings than requested in this batch, 
+                # it means we've reached the end
+                if len(batch_findings) < batch_size:
+                    logger.info("Reached end of available findings")
+                    break
+            else:
+                # No more results available
+                logger.info("No more findings available")
+                break
+        
+        # Process all findings
+        processed_findings = self.process_findings(all_findings)
+        
+        logger.info(f"Processed {len(processed_findings)} findings successfully through pagination")
+        
+        # Build response
+        result = {
+            'findings': processed_findings,
+            'count': len(processed_findings),
+            'totalCount': len(processed_findings),
+            'timestamp': datetime.utcnow().isoformat() + 'Z',
+            'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+        }
+        
+        # Add pagination info
+        if current_token and remaining_results <= 0:
+            # We fetched the requested amount but there might be more
+            result['nextToken'] = current_token
+            result['hasMore'] = True
+        else:
+            result['hasMore'] = False
+        
+        return result
 
     def process_findings(self, findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """
@@ -530,7 +618,7 @@ class SecurityHubProcessor:
         # Validate maxResults
         max_results = query_params.get('maxResults', '100')
         try:
-            validated['maxResults'] = min(max(int(max_results), 1), 100)
+            validated['maxResults'] = min(max(int(max_results), 1), 200)
         except ValueError:
             validated['maxResults'] = 100
         
@@ -579,33 +667,96 @@ class SecurityHubProcessor:
             
             logger.info(f"Updating workflow status for finding {finding_id} to {workflow_status.upper()}")
             
+            # Extract product ARN
+            product_arn = self._extract_product_arn_from_finding_id(finding_id)
+            if not product_arn:
+                logger.error(f"Could not extract product ARN for finding {finding_id}")
+                return {
+                    'success': False,
+                    'error': 'Could not determine product ARN for finding'
+                }
+            
+            logger.info(f"Using product ARN: {product_arn}")
+            
+            # First, verify the finding exists and get its current state
+            try:
+                logger.info(f"Verifying finding exists: {finding_id}")
+                verify_response = self.security_hub.get_findings(
+                    Filters={
+                        'Id': [{'Value': finding_id, 'Comparison': 'EQUALS'}]
+                    },
+                    MaxResults=1
+                )
+                
+                findings = verify_response.get('Findings', [])
+                if not findings:
+                    logger.error(f"Finding not found: {finding_id}")
+                    return {
+                        'success': False,
+                        'error': 'Finding not found. It may have been archived or deleted.'
+                    }
+                
+                current_finding = findings[0]
+                current_status = current_finding.get('Workflow', {}).get('Status', 'UNKNOWN')
+                current_record_state = current_finding.get('RecordState', 'UNKNOWN')
+                actual_product_arn = current_finding.get('ProductArn', '')
+                
+                logger.info(f"Found finding - Current status: {current_status}, Record state: {current_record_state}")
+                logger.info(f"Actual product ARN from finding: {actual_product_arn}")
+                
+                # Use the actual product ARN from the finding if available
+                if actual_product_arn:
+                    product_arn = actual_product_arn
+                    logger.info(f"Using actual product ARN: {product_arn}")
+                
+                # Check if the finding is in ARCHIVED state
+                if current_record_state == 'ARCHIVED':
+                    logger.warning(f"Finding is archived: {finding_id}")
+                    return {
+                        'success': False,
+                        'error': 'Cannot update workflow status of archived finding'
+                    }
+                
+            except Exception as verify_error:
+                logger.error(f"Error verifying finding existence: {str(verify_error)}")
+                # Continue with the update attempt anyway
+            
             # Call Security Hub API to update workflow status
-            response = self.security_hub.batch_update_findings(
-                FindingIdentifiers=[
+            update_request = {
+                'FindingIdentifiers': [
                     {
                         'Id': finding_id,
-                        'ProductArn': self._extract_product_arn_from_finding_id(finding_id)
+                        'ProductArn': product_arn
                     }
                 ],
-                Workflow={
+                'Workflow': {
                     'Status': workflow_status.upper()
                 }
-            )
+            }
+            
+            logger.info(f"Calling batch_update_findings with: {json.dumps(update_request, default=str)}")
+            
+            response = self.security_hub.batch_update_findings(**update_request)
+            
+            logger.info(f"batch_update_findings response: {json.dumps(response, default=str)}")
             
             # Check if update was successful
             processed_findings = response.get('ProcessedFindings', [])
             unprocessed_findings = response.get('UnprocessedFindings', [])
             
+            logger.info(f"Processed findings: {len(processed_findings)}, Unprocessed findings: {len(unprocessed_findings)}")
+            
             if unprocessed_findings:
                 error_msg = unprocessed_findings[0].get('ErrorMessage', 'Unknown error')
-                logger.error(f"Failed to update finding {finding_id}: {error_msg}")
+                error_code = unprocessed_findings[0].get('ErrorCode', 'Unknown error code')
+                logger.error(f"Failed to update finding {finding_id}: {error_code} - {error_msg}")
                 return {
                     'success': False,
-                    'error': f'Failed to update finding: {error_msg}'
+                    'error': f'Failed to update finding: {error_code} - {error_msg}'
                 }
             
             if processed_findings:
-                logger.info(f"Successfully updated workflow status for finding {finding_id}")
+                logger.info(f"Successfully updated workflow status for finding {finding_id} to {workflow_status.upper()}")
                 return {
                     'success': True,
                     'message': f'Workflow status updated to {workflow_status.upper()}',
@@ -613,6 +764,7 @@ class SecurityHubProcessor:
                     'newStatus': workflow_status.upper()
                 }
             
+            logger.warning(f"No findings were processed or unprocessed for finding {finding_id}")
             return {
                 'success': False,
                 'error': 'No findings were processed'
@@ -640,23 +792,45 @@ class SecurityHubProcessor:
     def _extract_product_arn_from_finding_id(self, finding_id: str) -> str:
         """
         Extract product ARN from finding ID.
-        Security Hub finding IDs contain the product ARN as part of their structure.
+        Security Hub finding IDs can have different formats depending on the source.
         """
         try:
-            # Finding IDs typically have format: arn:aws:securityhub:region:account:subscription/product/finding-id
-            # We need to extract the product ARN part
+            logger.info(f"Extracting product ARN from finding ID: {finding_id}")
+            
             if finding_id.startswith('arn:aws:securityhub:'):
                 parts = finding_id.split('/')
-                if len(parts) >= 3:
-                    # Reconstruct product ARN from finding ID
-                    base_parts = parts[0].split(':')
+                logger.info(f"Finding ID parts: {parts}")
+                
+                if len(parts) >= 2:
+                    # Get the base ARN part (before the first /)
+                    base_arn = parts[0]  # arn:aws:securityhub:region:account:subscription or security-control
+                    
+                    # Extract region and account from base ARN
+                    base_parts = base_arn.split(':')
+                    logger.info(f"Base ARN parts: {base_parts}")
+                    
                     if len(base_parts) >= 6:
                         region = base_parts[3]
                         account = base_parts[4]
-                        product_name = parts[1]
+                        finding_type = base_parts[5]  # subscription or security-control
                         
-                        # Construct product ARN
-                        product_arn = f"arn:aws:securityhub:{region}:{account}:product/{product_name}"
+                        logger.info(f"Region: {region}, Account: {account}, Type: {finding_type}")
+                        
+                        # Handle different finding ID formats
+                        if finding_type == 'subscription':
+                            # Format: arn:aws:securityhub:region:account:subscription/product-name/...
+                            product_name = parts[1]
+                            product_arn = f"arn:aws:securityhub:{region}:{account}:product/{product_name}"
+                        elif finding_type == 'security-control':
+                            # Format: arn:aws:securityhub:region:account:security-control/control-id/finding/finding-id
+                            # For security controls, the product is typically the AWS Security Hub itself
+                            product_arn = f"arn:aws:securityhub:{region}:{account}:product/aws-securityhub"
+                        else:
+                            logger.warning(f"Unknown finding type: {finding_type}")
+                            # Try using the finding type as product name
+                            product_arn = f"arn:aws:securityhub:{region}:{account}:product/{finding_type}"
+                        
+                        logger.info(f"Constructed product ARN: {product_arn}")
                         return product_arn
             
             # Fallback: try to get product ARN by fetching the finding
@@ -671,7 +845,11 @@ class SecurityHubProcessor:
             
             findings = response.get('Findings', [])
             if findings:
-                return findings[0].get('ProductArn', '')
+                product_arn = findings[0].get('ProductArn', '')
+                logger.info(f"Retrieved product ARN from API: {product_arn}")
+                return product_arn
+            else:
+                logger.error(f"Finding not found when trying to retrieve product ARN for: {finding_id}")
             
             logger.error(f"Could not determine product ARN for finding {finding_id}")
             return ''

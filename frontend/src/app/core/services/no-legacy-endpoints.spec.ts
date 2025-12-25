@@ -72,7 +72,7 @@ describe('No Legacy Endpoint Requests Property Tests', () => {
   it('should never make requests to legacy API key endpoints during application usage', () => {
     fc.assert(fc.property(
       fc.record({
-        maxResults: fc.integer({ min: 1, max: 100 }),
+        maxResults: fc.integer({ min: 1, max: 200 }),
         severity: fc.constantFrom('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'),
         workflowStatus: fc.constantFrom('NEW', 'NOTIFIED', 'RESOLVED', 'SUPPRESSED')
       }),

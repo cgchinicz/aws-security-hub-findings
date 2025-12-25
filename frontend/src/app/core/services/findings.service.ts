@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, BehaviorSubject, timer, switchMap, catchError, of } from 'rxjs';
+import { Observable, BehaviorSubject, timer, switchMap, catchError, of, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface SecurityHubFinding {
@@ -99,13 +99,20 @@ export class FindingsService {
   private readonly findingsSubject = new BehaviorSubject<SecurityHubFinding[]>([]);
   private readonly loadingSubject = new BehaviorSubject<boolean>(false);
   private readonly errorSubject = new BehaviorSubject<string | null>(null);
+  private readonly totalCountSubject = new BehaviorSubject<number>(0);
+  private readonly currentPageSubject = new BehaviorSubject<number>(1);
+  private readonly pageSizeSubject = new BehaviorSubject<number>(200);
   
   public readonly findings$ = this.findingsSubject.asObservable();
   public readonly loading$ = this.loadingSubject.asObservable();
   public readonly error$ = this.errorSubject.asObservable();
+  public readonly totalCount$ = this.totalCountSubject.asObservable();
+  public readonly currentPage$ = this.currentPageSubject.asObservable();
+  public readonly pageSize$ = this.pageSizeSubject.asObservable();
 
   private refreshInterval = 60000; // 60 seconds
   private autoRefreshEnabled = false;
+  private currentFilters: FindingsFilter = { maxResults: 200 };
 
   constructor(private http: HttpClient) {}
 
@@ -159,11 +166,16 @@ export class FindingsService {
    */
   refreshFindings(filters: FindingsFilter = {}): void {
     console.log('RefreshFindings called with filters:', filters);
-    this.getFindings(filters).subscribe({
+    
+    // Merge with current filters
+    const mergedFilters = { ...this.currentFilters, ...filters };
+    
+    this.getFindings(mergedFilters).subscribe({
       next: (response) => {
         console.log('Received response:', response);
         console.log('Response findings count:', response.findings?.length || 0);
         this.findingsSubject.next(response.findings);
+        this.totalCountSubject.next(response.totalCount || response.findings.length);
         this.loadingSubject.next(false);
       },
       error: (error) => {
@@ -184,8 +196,11 @@ export class FindingsService {
 
     this.autoRefreshEnabled = true;
     
+    // Merge with current filters
+    this.currentFilters = { ...this.currentFilters, ...filters };
+    
     // Initial load
-    this.refreshFindings(filters);
+    this.refreshFindings();
 
     // Set up periodic refresh
     timer(this.refreshInterval, this.refreshInterval)
@@ -194,13 +209,14 @@ export class FindingsService {
           if (!this.autoRefreshEnabled) {
             return of(null);
           }
-          return this.getFindings(filters);
+          return this.getFindings(this.currentFilters);
         })
       )
       .subscribe({
         next: (response) => {
           if (response) {
             this.findingsSubject.next(response.findings);
+            this.totalCountSubject.next(response.totalCount || response.findings.length);
             this.loadingSubject.next(false);
           }
         },
@@ -231,7 +247,7 @@ export class FindingsService {
         observer.complete();
       } else {
         // If not found in current findings, fetch all and search
-        this.getFindings({ maxResults: 100 }).subscribe({
+        this.getFindings({ maxResults: 200 }).subscribe({
           next: (response) => {
             const foundFinding = response.findings.find(f => f.Id === id);
             observer.next(foundFinding);
@@ -276,7 +292,7 @@ export class FindingsService {
       
       if (findings.length === 0) {
         // If no findings loaded, fetch some to get filter options
-        this.getFindings({ maxResults: 100 }).subscribe({
+        this.getFindings({ maxResults: 200 }).subscribe({
           next: (response) => {
             observer.next(this.extractFilterOptions(response.findings));
             observer.complete();
@@ -290,6 +306,49 @@ export class FindingsService {
         observer.complete();
       }
     });
+  }
+
+  /**
+   * Set severity filters
+   */
+  setSeverityFilters(severities: Set<string>): void {
+    this.currentFilters.severity = Array.from(severities);
+    this.refreshFindings();
+  }
+
+  /**
+   * Set status filters
+   */
+  setStatusFilters(statuses: Set<string>): void {
+    this.currentFilters.workflowStatus = Array.from(statuses);
+    this.refreshFindings();
+  }
+
+  /**
+   * Set current page
+   */
+  setCurrentPage(page: number): void {
+    this.currentPageSubject.next(page);
+    // Note: Security Hub doesn't support traditional pagination, 
+    // this is for UI state management
+  }
+
+  /**
+   * Set page size
+   */
+  setPageSize(size: number): void {
+    this.pageSizeSubject.next(size);
+    this.currentFilters.maxResults = size;
+    this.refreshFindings();
+  }
+
+  /**
+   * Get all findings (for export functionality)
+   */
+  getAllFindings(): Observable<SecurityHubFinding[]> {
+    return this.getFindings({ maxResults: 200 }).pipe(
+      map(response => response.findings)
+    );
   }
 
   private extractFilterOptions(findings: SecurityHubFinding[]) {

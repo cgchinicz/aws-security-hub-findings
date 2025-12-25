@@ -41,7 +41,7 @@ describe('API Gateway Authorization Continuity Property Tests', () => {
   it('should require valid JWT tokens for protected endpoints after cognito-config removal', () => {
     fc.assert(fc.property(
       fc.record({
-        maxResults: fc.integer({ min: 1, max: 100 }),
+        maxResults: fc.integer({ min: 1, max: 200 }),
         severity: fc.constantFrom('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'),
         workflowStatus: fc.constantFrom('NEW', 'NOTIFIED', 'RESOLVED', 'SUPPRESSED')
       }),
@@ -83,7 +83,7 @@ describe('API Gateway Authorization Continuity Property Tests', () => {
   it('should reject requests without valid JWT tokens to protected endpoints', () => {
     fc.assert(fc.property(
       fc.record({
-        maxResults: fc.integer({ min: 1, max: 100 }),
+        maxResults: fc.integer({ min: 1, max: 200 }),
         severity: fc.constantFrom('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
       }),
       (params) => {
@@ -163,7 +163,7 @@ describe('API Gateway Authorization Continuity Property Tests', () => {
   it('should maintain API Gateway endpoint structure after cognito-config removal', () => {
     fc.assert(fc.property(
       fc.record({
-        maxResults: fc.integer({ min: 1, max: 100 }),
+        maxResults: fc.integer({ min: 1, max: 200 }),
         nextToken: fc.option(fc.string({ minLength: 10, maxLength: 50 })),
         severity: fc.option(fc.constantFrom('LOW', 'MEDIUM', 'HIGH', 'CRITICAL'))
       }),
@@ -280,7 +280,7 @@ describe('API Gateway Authorization Continuity Property Tests', () => {
   it('should continue to support all API Gateway query parameters for findings endpoint', () => {
     fc.assert(fc.property(
       fc.record({
-        maxResults: fc.option(fc.integer({ min: 1, max: 100 })),
+        maxResults: fc.option(fc.integer({ min: 1, max: 200 })),
         nextToken: fc.option(fc.string({ minLength: 10, maxLength: 50 })),
         severity: fc.option(fc.constantFrom('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
         workflowStatus: fc.option(fc.constantFrom('NEW', 'NOTIFIED', 'RESOLVED', 'SUPPRESSED')),
