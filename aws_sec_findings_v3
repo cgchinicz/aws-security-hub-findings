@@ -1,0 +1,17 @@
+Objective:
+Each finding (critical or high) must be reviewed by an analyst.
+We want to notify everyone with access to the aws.sechub.findings.chinicz.com application when someone opened a findings details (the analyst started working on the case) in order to avoid having 2 or more SOC analysts working on the same finding (case).
+
+Workflow:
+When someone opens finding details, the frontend must notify the backend someone is working on the case (finding) by sending the following three details to the backend: 1. finding ID (for instance: arn:aws:securityhub:us-east-1:641484007123:security-control/S3.13/finding/f64d5ee8-6f7a-48e8-9b59-12a750361def the finding ID will be " f64d5ee8-6f7a-48e8-9b59-12a750361"), 2. Date and time when the analyst opened the finding details (according to the OS the user is working from/browser) and 3. Email address of the analyst (will be extracted from the id token stored in the frontend, which is in JWT format).
+The backend will store the details above (3 parameters) on a DynamoDB table. Every time the frontend requests findings (on login, every 60 seconds or when an analyst pushes the "refresh button"), the backend will send them the findings and will look for any finding ID stored on DynamoDB. If there are finding IDs on DynamoDB, the backend will send the findings together with the email of the analysts who have open finding details. 
+The frontend will receive up to 200 findings from the backend and will look for emails eventually present within the findings. In case there are findings with emails present, the frontend will display them (the email addresses) in the findings list in red, in order for everybody to know that that specific finding is being worked by an analyst whose email is written in red.
+Every time an analyst changes the status of the finding in the finding detail page (not on the findings list) to “RESOLVED” or “SUPPRESSED”, the frontend will send to the backend that finding id with a flag to "close" the case, meaning the backend will delete that record containing the finding id from DynamoDB and it will not be sent back from the backend to the frontend when latter calls to fetch findings.
+
+Outputs:
+We’ll work on the new-features branch.
+-	Updated frontend code.
+-	Updated backend code.
+-	Updated Terraform code (to create the DynamoDB table, if not present - according to tf state).
+-	If necessary, updated deploy.sh bash script.
+-	Updated documentation.
