@@ -1,7 +1,9 @@
 import json
 import logging
+import os
 from security_hub_processor import SecurityHubProcessor
 from error_handler import ErrorHandler
+from workflow_tracker import WorkflowTracker
 
 # Configure logging
 logger = logging.getLogger()
@@ -18,11 +20,280 @@ def lambda_handler(event, context):
         # Initialize Security Hub processor
         processor = SecurityHubProcessor()
         
+        # Initialize Workflow Tracker
+        table_name = os.environ.get('WORKFLOW_TRACKER_TABLE', 'workflow_tracker')
+        workflow_tracker = WorkflowTracker(table_name=table_name)
+        
         # Extract HTTP method and path
         http_method = event.get('httpMethod', 'GET')
         path = event.get('path', '')
         
         logger.info(f"Processing {http_method} request for path: {path}")
+        
+        # Handle session start endpoint
+        if http_method == 'POST' and path.startswith('/findings/') and path.endswith('/session/start'):
+            try:
+                # Extract finding ID from path: /findings/{id}/session/start
+                path_parts = path.split('/')
+                if len(path_parts) >= 4:
+                    finding_id = path_parts[2]  # /findings/{id}/session/start
+                    
+                    # Parse request body
+                    body = json.loads(event.get('body', '{}'))
+                    analyst_email = body.get('analystEmail')
+                    timestamp = body.get('timestamp')
+                    
+                    # Validate required fields
+                    if not analyst_email:
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'analystEmail is required in request body'
+                            })
+                        }
+                    
+                    if not timestamp:
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'timestamp is required in request body'
+                            })
+                        }
+                    
+                    # Extract finding ID from ARN if needed
+                    extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
+                    
+                    # Create session
+                    workflow_tracker.create_session(extracted_finding_id, analyst_email, timestamp)
+                    
+                    return {
+                        'statusCode': 201,
+                        'headers': {
+                            'Content-Type': 'application/json',
+                            'Access-Control-Allow-Origin': '*',
+                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                        },
+                        'body': json.dumps({
+                            'success': True,
+                            'message': 'Session started successfully',
+                            'findingId': extracted_finding_id
+                        })
+                    }
+                else:
+                    return {
+                        'statusCode': 400,
+                        'headers': {
+                            'Content-Type': 'application/json',
+                            'Access-Control-Allow-Origin': '*',
+                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                        },
+                        'body': json.dumps({
+                            'error': 'Bad Request',
+                            'message': 'Invalid path format'
+                        })
+                    }
+                    
+            except json.JSONDecodeError:
+                return {
+                    'statusCode': 400,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps({
+                        'error': 'Bad Request',
+                        'message': 'Invalid JSON in request body'
+                    })
+                }
+            except ValueError as e:
+                logger.error(f"Validation error in session start: {str(e)}")
+                return {
+                    'statusCode': 400,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps({
+                        'error': 'Bad Request',
+                        'message': str(e)
+                    })
+                }
+            except Exception as e:
+                logger.error(f"Error starting session: {str(e)}")
+                return {
+                    'statusCode': 500,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps({
+                        'error': 'Internal Server Error',
+                        'message': 'Failed to start session'
+                    })
+                }
+        
+        # Handle session end endpoint
+        if http_method == 'POST' and path.startswith('/findings/') and path.endswith('/session/end'):
+            try:
+                # Extract finding ID from path: /findings/{id}/session/end
+                path_parts = path.split('/')
+                if len(path_parts) >= 4:
+                    finding_id = path_parts[2]  # /findings/{id}/session/end
+                    
+                    # Parse request body
+                    body = json.loads(event.get('body', '{}'))
+                    resolver_email = body.get('resolverEmail')
+                    timestamp = body.get('timestamp')
+                    status = body.get('status')  # RESOLVED or SUPPRESSED
+                    
+                    # Validate required fields
+                    if not resolver_email:
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'resolverEmail is required in request body'
+                            })
+                        }
+                    
+                    if not timestamp:
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'timestamp is required in request body'
+                            })
+                        }
+                    
+                    if not status or status not in ['RESOLVED', 'SUPPRESSED']:
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'status is required and must be RESOLVED or SUPPRESSED'
+                            })
+                        }
+                    
+                    # Extract finding ID from ARN if needed
+                    extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
+                    
+                    # Update session resolution
+                    workflow_tracker.update_session_resolution(extracted_finding_id, resolver_email, timestamp)
+                    
+                    return {
+                        'statusCode': 200,
+                        'headers': {
+                            'Content-Type': 'application/json',
+                            'Access-Control-Allow-Origin': '*',
+                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                        },
+                        'body': json.dumps({
+                            'success': True,
+                            'message': 'Session ended successfully',
+                            'findingId': extracted_finding_id,
+                            'status': status
+                        })
+                    }
+                else:
+                    return {
+                        'statusCode': 400,
+                        'headers': {
+                            'Content-Type': 'application/json',
+                            'Access-Control-Allow-Origin': '*',
+                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                        },
+                        'body': json.dumps({
+                            'error': 'Bad Request',
+                            'message': 'Invalid path format'
+                        })
+                    }
+                    
+            except json.JSONDecodeError:
+                return {
+                    'statusCode': 400,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps({
+                        'error': 'Bad Request',
+                        'message': 'Invalid JSON in request body'
+                    })
+                }
+            except ValueError as e:
+                logger.error(f"Validation error in session end: {str(e)}")
+                return {
+                    'statusCode': 400,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps({
+                        'error': 'Bad Request',
+                        'message': str(e)
+                    })
+                }
+            except Exception as e:
+                logger.error(f"Error ending session: {str(e)}")
+                return {
+                    'statusCode': 500,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps({
+                        'error': 'Internal Server Error',
+                        'message': 'Failed to end session'
+                    })
+                }
         
         if http_method == 'GET' and path == '/findings':
             # Extract query parameters
@@ -37,7 +308,7 @@ def lambda_handler(event, context):
                     'Content-Type': 'application/json',
                     'Access-Control-Allow-Origin': '*',
                     'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                    'Access-Control-Allow-Methods': 'GET,PUT,OPTIONS'
+                    'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
                 },
                 'body': json.dumps(findings, default=str)
             }
@@ -56,7 +327,7 @@ def lambda_handler(event, context):
                             'Content-Type': 'application/json',
                             'Access-Control-Allow-Origin': '*',
                             'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,OPTIONS'
+                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
                         },
                         'body': json.dumps({
                             'error': 'Bad Request',
@@ -71,7 +342,7 @@ def lambda_handler(event, context):
                             'Content-Type': 'application/json',
                             'Access-Control-Allow-Origin': '*',
                             'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,OPTIONS'
+                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
                         },
                         'body': json.dumps({
                             'error': 'Bad Request',
@@ -90,7 +361,7 @@ def lambda_handler(event, context):
                         'Content-Type': 'application/json',
                         'Access-Control-Allow-Origin': '*',
                         'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,OPTIONS'
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
                     },
                     'body': json.dumps(result, default=str)
                 }
@@ -102,7 +373,7 @@ def lambda_handler(event, context):
                         'Content-Type': 'application/json',
                         'Access-Control-Allow-Origin': '*',
                         'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,OPTIONS'
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
                     },
                     'body': json.dumps({
                         'error': 'Bad Request',
@@ -117,7 +388,7 @@ def lambda_handler(event, context):
                 'headers': {
                     'Access-Control-Allow-Origin': '*',
                     'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                    'Access-Control-Allow-Methods': 'GET,PUT,OPTIONS'
+                    'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
                 },
                 'body': ''
             }

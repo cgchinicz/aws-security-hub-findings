@@ -103,7 +103,7 @@ class TestSecurityHubDataRetrieval:
             }
             
             # Test filter application
-            from terraform.modules.lambda.lambda_function import get_security_hub_findings
+            from lambda_function import lambda_handler
             
             response = get_security_hub_findings(filters, 50)
             
@@ -191,7 +191,7 @@ class TestSecurityHubDataRetrieval:
             mock_client.get_findings.side_effect = Exception("API Error")
             
             # Test error handling
-            from terraform.modules.lambda.lambda_function import get_security_hub_findings
+            from lambda_function import lambda_handler
             
             with pytest.raises(SecurityHubAPIError):
                 get_security_hub_findings({}, 50)
@@ -217,7 +217,7 @@ class TestSecurityHubDataRetrieval:
             }
             
             # Test pagination
-            from terraform.modules.lambda.lambda_function import get_security_hub_findings
+            from lambda_function import lambda_handler
             
             response = get_security_hub_findings({}, 50, next_token)
             

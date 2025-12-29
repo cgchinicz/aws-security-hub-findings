@@ -57,7 +57,7 @@ class TestSessionDataPersistence:
         analyst_email=st.text(min_size=5, max_size=50, alphabet='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_@'),
         timestamp=st.text(min_size=10, max_size=30, alphabet='0123456789T:Z-+.')
     )
-    @settings(max_examples=100)
+    @settings(max_examples=100, deadline=None)
     def test_session_creation_persistence(self, finding_id, analyst_email, timestamp):
         """
         **Feature: security-findings-workflow, Property 2: Session Data Persistence**

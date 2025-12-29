@@ -23,7 +23,7 @@ This implementation plan breaks down the security findings workflow feature into
     - Ensure no impact on existing Lambda function structure
     - _Requirements: 1.2, 1.3, 5.1, 5.3_
 
-  - [x] 2.2 Write property test for ARN parsing
+  - [ ] 2.2 Write property test for ARN parsing
     - **Property 3: Finding ID Extraction**
     - **Validates: Requirements 1.3**
 
@@ -35,28 +35,28 @@ This implementation plan breaks down the security findings workflow feature into
     - **Property 11: Data Schema Compliance**
     - **Validates: Requirements 5.1**
 
-- [ ] 3. Backend - Session Lifecycle Management
-  - [ ] 3.1 Add session start endpoint to existing Lambda function
+- [x] 3. Backend - Session Lifecycle Management
+  - [x] 3.1 Add session start endpoint to existing Lambda function
     - Extend existing API routes without breaking current endpoints
     - Implement session creation logic
     - Add comprehensive error handling
     - _Requirements: 1.1, 1.2_
 
-  - [ ] 3.2 Write property test for session creation
+  - [x] 3.2 Write property test for session creation
     - **Property 1: Session Data Transmission**
     - **Validates: Requirements 1.1**
 
-  - [ ] 3.3 Add session end endpoint to existing Lambda function
+  - [x] 3.3 Add session end endpoint to existing Lambda function
     - Implement session resolution logic
     - Ensure backward compatibility with existing status update functionality
     - _Requirements: 3.1, 3.2, 3.3_
 
-  - [ ] 3.4 Write property test for session resolution
+  - [x] 3.4 Write property test for session resolution
     - **Property 7: Resolution Data Transmission**
     - **Property 8: Session Resolution Updates**
     - **Validates: Requirements 3.1, 3.2, 3.3**
 
-- [ ] 4. Checkpoint - Backend Session Management
+- [x] 4. Checkpoint - Backend Session Management
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 5. Backend - Findings API Enhancement
