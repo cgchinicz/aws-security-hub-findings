@@ -1,0 +1,303 @@
+"""
+Workflow tracking module for Security Hub findings.
+Handles session tracking and audit trail management in DynamoDB.
+"""
+
+import boto3
+import logging
+import re
+from datetime import datetime, timezone
+from typing import Dict, List, Any, Optional
+from botocore.exceptions import ClientError
+
+logger = logging.getLogger(__name__)
+
+
+class WorkflowTracker:
+    """Manages workflow tracking for Security Hub findings in DynamoDB."""
+    
+    def __init__(self, table_name: str = 'workflow_tracker'):
+        """
+        Initialize the WorkflowTracker.
+        
+        Args:
+            table_name: Name of the DynamoDB table for workflow tracking
+        """
+        self.table_name = table_name
+        self.dynamodb = boto3.resource('dynamodb')
+        self.table = self.dynamodb.Table(table_name)
+        
+    def create_session(self, finding_id: str, analyst_email: str, timestamp: str) -> None:
+        """
+        Create a new session record for a finding.
+        
+        Args:
+            finding_id: The unique finding ID extracted from ARN
+            analyst_email: Email of the analyst starting the session
+            timestamp: ISO timestamp when session started
+            
+        Raises:
+            ValueError: If required parameters are missing or invalid
+            ClientError: If DynamoDB operation fails
+        """
+        if not finding_id or not isinstance(finding_id, str):
+            raise ValueError("finding_id is required and must be a string")
+        
+        if not analyst_email or not isinstance(analyst_email, str):
+            raise ValueError("analyst_email is required and must be a string")
+        
+        if not timestamp or not isinstance(timestamp, str):
+            raise ValueError("timestamp is required and must be a string")
+        
+        # Validate email format (basic validation)
+        if '@' not in analyst_email:
+            raise ValueError("analyst_email must be a valid email address")
+        
+        try:
+            logger.info(f"Creating session for finding {finding_id} by analyst {analyst_email}")
+            
+            # Calculate TTL (30 days from now)
+            ttl = int((datetime.now(timezone.utc).timestamp()) + (30 * 24 * 60 * 60))
+            
+            # Create session record
+            session_record = {
+                'finding_id': finding_id,
+                'opener_email': analyst_email,
+                'open_timestamp': timestamp,
+                'resolver_email': '',  # Empty until resolved
+                'resolution_timestamp': '',  # Empty until resolved
+                'ttl': ttl
+            }
+            
+            # Put item in DynamoDB
+            self.table.put_item(Item=session_record)
+            
+            logger.info(f"Successfully created session record for finding {finding_id}")
+            
+        except ClientError as e:
+            logger.error(f"DynamoDB error creating session for finding {finding_id}: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error creating session for finding {finding_id}: {str(e)}")
+            raise
+    
+    def update_session_resolution(self, finding_id: str, resolver_email: str, timestamp: str) -> None:
+        """
+        Update an existing session record with resolution information.
+        
+        Args:
+            finding_id: The unique finding ID
+            resolver_email: Email of the analyst resolving the finding
+            timestamp: ISO timestamp when finding was resolved
+            
+        Raises:
+            ValueError: If required parameters are missing or invalid
+            ClientError: If DynamoDB operation fails
+        """
+        if not finding_id or not isinstance(finding_id, str):
+            raise ValueError("finding_id is required and must be a string")
+        
+        if not resolver_email or not isinstance(resolver_email, str):
+            raise ValueError("resolver_email is required and must be a string")
+        
+        if not timestamp or not isinstance(timestamp, str):
+            raise ValueError("timestamp is required and must be a string")
+        
+        # Validate email format (basic validation)
+        if '@' not in resolver_email:
+            raise ValueError("resolver_email must be a valid email address")
+        
+        try:
+            logger.info(f"Updating session resolution for finding {finding_id} by analyst {resolver_email}")
+            
+            # Update the existing record
+            response = self.table.update_item(
+                Key={'finding_id': finding_id},
+                UpdateExpression='SET resolver_email = :resolver_email, resolution_timestamp = :resolution_timestamp',
+                ExpressionAttributeValues={
+                    ':resolver_email': resolver_email,
+                    ':resolution_timestamp': timestamp
+                },
+                ReturnValues='UPDATED_NEW'
+            )
+            
+            logger.info(f"Successfully updated session resolution for finding {finding_id}")
+            
+        except ClientError as e:
+            logger.error(f"DynamoDB error updating session resolution for finding {finding_id}: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error updating session resolution for finding {finding_id}: {str(e)}")
+            raise
+    
+    def get_active_sessions(self) -> Dict[str, Dict[str, str]]:
+        """
+        Retrieve all active sessions (records without resolution timestamp).
+        
+        Returns:
+            Dictionary mapping finding_id to session data for active sessions
+            
+        Raises:
+            ClientError: If DynamoDB operation fails
+        """
+        try:
+            logger.info("Retrieving active sessions from DynamoDB")
+            
+            # Scan for records where resolution_timestamp is empty
+            response = self.table.scan(
+                FilterExpression='attribute_not_exists(resolution_timestamp) OR resolution_timestamp = :empty',
+                ExpressionAttributeValues={':empty': ''}
+            )
+            
+            active_sessions = {}
+            items = response.get('Items', [])
+            
+            logger.info(f"Found {len(items)} active sessions")
+            
+            for item in items:
+                finding_id = item.get('finding_id')
+                if finding_id:
+                    active_sessions[finding_id] = {
+                        'analystEmail': item.get('opener_email', ''),
+                        'openedAt': item.get('open_timestamp', '')
+                    }
+            
+            return active_sessions
+            
+        except ClientError as e:
+            logger.error(f"DynamoDB error retrieving active sessions: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error retrieving active sessions: {str(e)}")
+            raise
+    
+    def get_session_by_finding_id(self, finding_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Retrieve session record for a specific finding.
+        
+        Args:
+            finding_id: The unique finding ID
+            
+        Returns:
+            Session record dictionary or None if not found
+            
+        Raises:
+            ValueError: If finding_id is invalid
+            ClientError: If DynamoDB operation fails
+        """
+        if not finding_id or not isinstance(finding_id, str):
+            raise ValueError("finding_id is required and must be a string")
+        
+        try:
+            logger.info(f"Retrieving session for finding {finding_id}")
+            
+            response = self.table.get_item(Key={'finding_id': finding_id})
+            
+            if 'Item' in response:
+                logger.info(f"Found session record for finding {finding_id}")
+                return response['Item']
+            else:
+                logger.info(f"No session record found for finding {finding_id}")
+                return None
+                
+        except ClientError as e:
+            logger.error(f"DynamoDB error retrieving session for finding {finding_id}: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error retrieving session for finding {finding_id}: {str(e)}")
+            raise
+    
+    def extract_finding_id(self, finding_arn: str) -> str:
+        """
+        Extract finding ID from a Security Hub finding ARN.
+        
+        Args:
+            finding_arn: Complete Security Hub finding ARN
+            
+        Returns:
+            Extracted finding ID
+            
+        Raises:
+            ValueError: If ARN format is invalid or finding ID cannot be extracted
+        """
+        if not finding_arn or not isinstance(finding_arn, str):
+            raise ValueError("finding_arn is required and must be a string")
+        
+        try:
+            logger.debug(f"Extracting finding ID from ARN: {finding_arn}")
+            
+            # Handle different ARN formats
+            if finding_arn.startswith('arn:aws:securityhub:'):
+                # Format 1: arn:aws:securityhub:region:account:security-control/control-id/finding/finding-id
+                if '/finding/' in finding_arn:
+                    finding_id = finding_arn.split('/finding/')[-1]
+                    if finding_id:
+                        logger.debug(f"Extracted finding ID: {finding_id}")
+                        return finding_id
+                
+                # Format 2: arn:aws:securityhub:region:account:subscription/product/finding-id
+                if '/subscription/' in finding_arn:
+                    parts = finding_arn.split('/')
+                    if len(parts) >= 3:
+                        finding_id = parts[-1]  # Last part should be finding ID
+                        if finding_id:
+                            logger.debug(f"Extracted finding ID from subscription: {finding_id}")
+                            return finding_id
+                
+                # Format 3: Direct finding ID in ARN path
+                # Extract UUID-like pattern from the end of ARN
+                uuid_pattern = r'([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}[a-f0-9]*)'
+                match = re.search(uuid_pattern, finding_arn, re.IGNORECASE)
+                if match:
+                    finding_id = match.group(1)
+                    logger.debug(f"Extracted finding ID using UUID pattern: {finding_id}")
+                    return finding_id
+                
+                # Format 4: Extract last segment after final slash
+                if '/' in finding_arn:
+                    finding_id = finding_arn.split('/')[-1]
+                    if finding_id and len(finding_id) > 10:  # Reasonable minimum length
+                        logger.debug(f"Extracted finding ID from last segment: {finding_id}")
+                        return finding_id
+            
+            # If it's already a finding ID (not a full ARN), return as-is
+            if not finding_arn.startswith('arn:'):
+                # Validate it looks like a reasonable finding ID
+                # Accept if it has dashes, underscores, or is reasonably long
+                if len(finding_arn) > 10 and ('-' in finding_arn or '_' in finding_arn or len(finding_arn) > 15):
+                    logger.debug(f"Using provided string as finding ID: {finding_arn}")
+                    return finding_arn
+            
+            raise ValueError(f"Could not extract finding ID from ARN: {finding_arn}")
+            
+        except Exception as e:
+            logger.error(f"Error extracting finding ID from ARN {finding_arn}: {str(e)}")
+            raise ValueError(f"Invalid ARN format or unable to extract finding ID: {str(e)}")
+    
+    def delete_session(self, finding_id: str) -> None:
+        """
+        Delete a session record (for cleanup/testing purposes).
+        
+        Args:
+            finding_id: The unique finding ID
+            
+        Raises:
+            ValueError: If finding_id is invalid
+            ClientError: If DynamoDB operation fails
+        """
+        if not finding_id or not isinstance(finding_id, str):
+            raise ValueError("finding_id is required and must be a string")
+        
+        try:
+            logger.info(f"Deleting session record for finding {finding_id}")
+            
+            self.table.delete_item(Key={'finding_id': finding_id})
+            
+            logger.info(f"Successfully deleted session record for finding {finding_id}")
+            
+        except ClientError as e:
+            logger.error(f"DynamoDB error deleting session for finding {finding_id}: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error deleting session for finding {finding_id}: {str(e)}")
+            raise
