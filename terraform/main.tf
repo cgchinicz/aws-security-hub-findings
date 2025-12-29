@@ -58,8 +58,10 @@ module "cloudfront" {
 module "lambda" {
   source = "./modules/lambda"
   
-  project_name = var.project_name
-  environment  = var.environment
+  project_name                 = var.project_name
+  environment                  = var.environment
+  workflow_tracker_table_arn   = module.dynamodb.table_arn
+  workflow_tracker_table_name  = module.dynamodb.table_name
 }
 
 module "api_gateway" {
@@ -72,6 +74,13 @@ module "api_gateway" {
   lambda_function_invoke_arn = module.lambda.function_invoke_arn
   cognito_user_pool_arn     = var.cognito_user_pool_arn
   cognito_client_id         = var.cognito_client_id
+}
+
+module "dynamodb" {
+  source = "./modules/dynamodb"
+  
+  project_name = var.project_name
+  environment  = var.environment
 }
 
 module "route53" {

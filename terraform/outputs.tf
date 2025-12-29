@@ -38,3 +38,13 @@ output "api_gateway_id" {
   value       = module.api_gateway.api_id
 }
 
+output "workflow_tracker_table_name" {
+  description = "Name of the DynamoDB workflow tracker table"
+  value       = module.dynamodb.table_name
+}
+
+output "workflow_tracker_table_arn" {
+  description = "ARN of the DynamoDB workflow tracker table"
+  value       = module.dynamodb.table_arn
+}
+

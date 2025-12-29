@@ -6,13 +6,13 @@ This implementation plan breaks down the security findings workflow feature into
 
 ## Tasks
 
-- [-] 1. Infrastructure Setup - DynamoDB Table
+- [x] 1. Infrastructure Setup - DynamoDB Table
   - Create Terraform configuration for Workflow_Tracker DynamoDB table
   - Add table creation to existing Terraform modules without affecting current infrastructure
   - Verify table creation through deployment script
   - _Requirements: 5.2, 5.5_
 
-- [ ] 1.1 Write unit tests for Terraform DynamoDB configuration
+- [x] 1.1 Write unit tests for Terraform DynamoDB configuration
   - Test table schema definition and indexing
   - _Requirements: 5.2_
 

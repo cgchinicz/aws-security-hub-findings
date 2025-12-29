@@ -212,6 +212,50 @@ deploy_infrastructure() {
     cd ..
 }
 
+# Verify DynamoDB table creation
+verify_dynamodb_table() {
+    print_status "Verifying DynamoDB table creation..."
+    
+    cd terraform
+    
+    TABLE_NAME=$(terraform output -raw workflow_tracker_table_name 2>/dev/null || echo "")
+    
+    if [ -n "$TABLE_NAME" ]; then
+        print_status "Checking DynamoDB table: $TABLE_NAME"
+        
+        # Check if table exists and is active
+        TABLE_STATUS=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query 'Table.TableStatus' --output text 2>/dev/null || echo "NOT_FOUND")
+        
+        if [ "$TABLE_STATUS" = "ACTIVE" ]; then
+            print_success "DynamoDB table '$TABLE_NAME' is active and ready"
+            
+            # Verify table schema
+            HASH_KEY=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query 'Table.KeySchema[?KeyType==`HASH`].AttributeName' --output text)
+            GSI_COUNT=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query 'length(Table.GlobalSecondaryIndexes)' --output text)
+            TTL_STATUS=$(aws dynamodb describe-time-to-live --table-name "$TABLE_NAME" --query 'TimeToLiveDescription.TimeToLiveStatus' --output text 2>/dev/null || echo "DISABLED")
+            
+            print_status "Table schema verification:"
+            print_status "  Hash Key: $HASH_KEY"
+            print_status "  Global Secondary Indexes: $GSI_COUNT"
+            print_status "  TTL Status: $TTL_STATUS"
+            
+            if [ "$HASH_KEY" = "finding_id" ] && [ "$GSI_COUNT" = "1" ] && [ "$TTL_STATUS" = "ENABLED" ]; then
+                print_success "DynamoDB table schema is correctly configured"
+            else
+                print_warning "DynamoDB table schema may not be fully configured as expected"
+            fi
+        else
+            print_error "DynamoDB table '$TABLE_NAME' status: $TABLE_STATUS"
+            return 1
+        fi
+    else
+        print_error "Could not get DynamoDB table name from Terraform output"
+        return 1
+    fi
+    
+    cd ..
+}
+
 # Get deployment outputs
 get_outputs() {
     print_status "Getting deployment outputs..."
@@ -221,6 +265,7 @@ get_outputs() {
     CLOUDFRONT_DOMAIN=$(terraform output -raw cloudfront_domain_name 2>/dev/null || echo "Not available")
     CUSTOM_DOMAIN=$(terraform output -raw custom_domain_name 2>/dev/null || echo "Not available")
     API_URL=$(terraform output -raw api_gateway_url 2>/dev/null || echo "Not available")
+    WORKFLOW_TABLE=$(terraform output -raw workflow_tracker_table_name 2>/dev/null || echo "Not available")
     
     cd ..
     
@@ -232,6 +277,7 @@ get_outputs() {
     echo "🌐 Application URL (Custom Domain): https://$CUSTOM_DOMAIN"
     echo "🌐 Application URL (CloudFront): https://$CLOUDFRONT_DOMAIN"
     echo "🔗 API Gateway URL: $API_URL"
+    echo "🗄️  DynamoDB Workflow Table: $WORKFLOW_TABLE"
     echo
     echo "🔧 Authentication Configuration:"
     echo "==============================="
@@ -259,6 +305,7 @@ main() {
     build_frontend
     copy_frontend_artifacts
     deploy_infrastructure
+    verify_dynamodb_table
     update_frontend_config
     upload_frontend_to_s3
     invalidate_cloudfront

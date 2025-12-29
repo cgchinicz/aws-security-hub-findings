@@ -46,6 +46,33 @@ resource "aws_iam_policy" "lambda_security_hub_policy" {
 
 
 
+# IAM policy for DynamoDB access
+resource "aws_iam_policy" "lambda_dynamodb_policy" {
+  name        = "${var.project_name}-lambda-dynamodb-policy"
+  description = "Policy for Lambda to access DynamoDB workflow tracker table"
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:DeleteItem",
+          "dynamodb:Query",
+          "dynamodb:Scan"
+        ]
+        Resource = [
+          var.workflow_tracker_table_arn,
+          "${var.workflow_tracker_table_arn}/index/*"
+        ]
+      }
+    ]
+  })
+}
+
 # IAM policy for CloudWatch Logs
 resource "aws_iam_policy" "lambda_logs_policy" {
   name        = "${var.project_name}-lambda-logs-policy"
@@ -71,6 +98,11 @@ resource "aws_iam_policy" "lambda_logs_policy" {
 resource "aws_iam_role_policy_attachment" "lambda_security_hub_policy_attachment" {
   role       = aws_iam_role.lambda_role.name
   policy_arn = aws_iam_policy.lambda_security_hub_policy.arn
+}
+
+resource "aws_iam_role_policy_attachment" "lambda_dynamodb_policy_attachment" {
+  role       = aws_iam_role.lambda_role.name
+  policy_arn = aws_iam_policy.lambda_dynamodb_policy.arn
 }
 
 
@@ -112,8 +144,9 @@ resource "aws_lambda_function" "security_hub_function" {
 
   environment {
     variables = {
-      LOG_LEVEL = "INFO"
-      REGION    = data.aws_region.current.name
+      LOG_LEVEL                    = "INFO"
+      REGION                      = data.aws_region.current.name
+      WORKFLOW_TRACKER_TABLE_NAME = var.workflow_tracker_table_name
     }
   }
 
@@ -124,6 +157,7 @@ resource "aws_lambda_function" "security_hub_function" {
 
   depends_on = [
     aws_iam_role_policy_attachment.lambda_security_hub_policy_attachment,
+    aws_iam_role_policy_attachment.lambda_dynamodb_policy_attachment,
     aws_iam_role_policy_attachment.lambda_logs_policy_attachment,
     aws_iam_role_policy_attachment.lambda_xray_policy_attachment,
     aws_cloudwatch_log_group.lambda_logs,
