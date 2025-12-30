@@ -302,16 +302,33 @@ def lambda_handler(event, context):
             # Get findings from Security Hub
             findings = processor.get_findings(query_params)
             
-            return {
-                'statusCode': 200,
-                'headers': {
-                    'Content-Type': 'application/json',
-                    'Access-Control-Allow-Origin': '*',
-                    'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                    'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                },
-                'body': json.dumps(findings, default=str)
-            }
+            # Enrich findings with active session data
+            try:
+                enriched_findings = processor.enrich_findings_with_sessions(findings, workflow_tracker)
+                
+                return {
+                    'statusCode': 200,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps(enriched_findings, default=str)
+                }
+            except Exception as e:
+                logger.error(f"Error enriching findings with session data: {str(e)}")
+                # Return findings without session data if enrichment fails (graceful degradation)
+                return {
+                    'statusCode': 200,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps(findings, default=str)
+                }
         
         elif http_method == 'PUT' and path == '/findings':
             # Handle workflow status update via PUT to /findings with findingId in body

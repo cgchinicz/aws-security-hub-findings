@@ -639,6 +639,61 @@ class SecurityHubProcessor:
         
         return validated
     
+    def enrich_findings_with_sessions(self, findings_response: Dict[str, Any], workflow_tracker) -> Dict[str, Any]:
+        """
+        Enrich findings response with active session data.
+        
+        Args:
+            findings_response: The response from get_findings containing findings list
+            workflow_tracker: WorkflowTracker instance for session data
+            
+        Returns:
+            Enhanced findings response with session data included
+        """
+        try:
+            logger.info("Enriching findings with session data")
+            
+            # Get active sessions from workflow tracker
+            active_sessions = workflow_tracker.get_active_sessions()
+            logger.info(f"Found {len(active_sessions)} active sessions")
+            
+            # Make a copy of the findings response to avoid modifying the original
+            enriched_response = findings_response.copy()
+            findings_list = enriched_response.get('findings', [])
+            
+            # Enrich each finding with session data
+            for finding in findings_list:
+                finding_id = finding.get('Id', '')
+                
+                # Extract finding ID from ARN if needed
+                try:
+                    extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
+                    
+                    # Check if this finding has an active session
+                    if extracted_finding_id in active_sessions:
+                        session_data = active_sessions[extracted_finding_id]
+                        finding['activeSession'] = {
+                            'analystEmail': session_data.get('analystEmail', ''),
+                            'openedAt': session_data.get('openedAt', '')
+                        }
+                        logger.debug(f"Added session data for finding {extracted_finding_id}")
+                    else:
+                        # No active session for this finding
+                        finding['activeSession'] = None
+                        
+                except Exception as e:
+                    logger.warning(f"Error processing session data for finding {finding_id}: {str(e)}")
+                    # Set to None if there's an error processing this finding's session data
+                    finding['activeSession'] = None
+            
+            logger.info(f"Successfully enriched {len(findings_list)} findings with session data")
+            return enriched_response
+            
+        except Exception as e:
+            logger.error(f"Error enriching findings with session data: {str(e)}")
+            # Return original response if enrichment fails completely
+            return findings_response
+
     def update_workflow_status(self, finding_id: str, workflow_status: str) -> Dict[str, Any]:
         """
         Update the workflow status of a Security Hub finding.

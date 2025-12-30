@@ -59,27 +59,27 @@ This implementation plan breaks down the security findings workflow feature into
 - [x] 4. Checkpoint - Backend Session Management
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. Backend - Findings API Enhancement
-  - [ ] 5.1 Enhance existing findings retrieval to include session data
+- [-] 5. Backend - Findings API Enhancement
+  - [x] 5.1 Enhance existing findings retrieval to include session data
     - Modify existing GET /findings endpoint to enrich data with active sessions
     - Ensure response format remains backward compatible
     - Preserve existing pagination and filtering logic
     - _Requirements: 2.1, 4.1, 4.3_
 
-  - [ ] 5.2 Write property test for session data enrichment
+  - [x] 5.2 Write property test for session data enrichment
     - **Property 5: Session Data Enrichment**
     - **Validates: Requirements 2.1**
 
-  - [ ] 5.3 Write property test for active session queries
+  - [x] 5.3 Write property test for active session queries
     - **Property 10: Active Session Queries**
     - **Validates: Requirements 4.3**
 
-  - [ ] 5.4 Add error handling for DynamoDB failures
+  - [x] 5.4 Add error handling for DynamoDB failures
     - Ensure findings retrieval works even when session tracking fails
     - Implement graceful degradation
     - _Requirements: 5.4_
 
-  - [ ] 5.5 Write property test for error handling
+  - [x] 5.5 Write property test for error handling
     - **Property 13: Error Handling Without Corruption**
     - **Validates: Requirements 5.4**
 
