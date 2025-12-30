@@ -43,7 +43,7 @@ module.exports = function (config) {
     browserDisconnectTolerance: 1,
     browserNoActivityTimeout: 60000,
     captureTimeout: 60000,
-    // Allow remote debugging
+    // Allow remote debugging from Windows host
     hostname: '0.0.0.0',
     port: 9876,
     // Custom launcher for WSL
