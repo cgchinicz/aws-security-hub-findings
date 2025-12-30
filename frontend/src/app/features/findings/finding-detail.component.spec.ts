@@ -116,9 +116,21 @@ describe('FindingDetailComponent', () => {
       expect(console.error).toHaveBeenCalledWith('Failed to start session tracking:', jasmine.any(Error));
     });
 
+    it('should continue loading finding data even if session start fails', () => {
+      // Arrange
+      mockSessionTrackingService.startSession.and.returnValue(throwError(() => new Error('Session start failed')));
+      spyOn(console, 'error');
+
+      // Act
+      component.ngOnInit();
+
+      // Assert
+      expect(mockFindingsService.getFindingById).toHaveBeenCalledWith('test-finding-id');
+      expect(mockSessionTrackingService.startSession).toHaveBeenCalledWith('test-finding-id');
+    });
+
     it('should end session tracking when status changes to RESOLVED', () => {
       // Arrange
-      const ngOnInitSpy = spyOn(component, 'ngOnInit').and.stub();
       component.ngOnInit(); // Initialize component first
 
       // Act
@@ -130,7 +142,6 @@ describe('FindingDetailComponent', () => {
 
     it('should end session tracking when status changes to SUPPRESSED', () => {
       // Arrange
-      const ngOnInitSpy = spyOn(component, 'ngOnInit').and.stub();
       component.ngOnInit(); // Initialize component first
 
       // Act
@@ -166,7 +177,6 @@ describe('FindingDetailComponent', () => {
       // Arrange
       mockSessionTrackingService.endSession.and.returnValue(throwError(() => new Error('Session end failed')));
       spyOn(console, 'error');
-      const ngOnInitSpy = spyOn(component, 'ngOnInit').and.stub();
       component.ngOnInit(); // Initialize component first
 
       // Act
@@ -175,6 +185,51 @@ describe('FindingDetailComponent', () => {
       // Assert
       expect(mockSessionTrackingService.endSession).toHaveBeenCalledWith('test-finding-id', 'RESOLVED');
       expect(console.error).toHaveBeenCalledWith('Failed to end session tracking:', jasmine.any(Error));
+    });
+
+    it('should continue workflow status update even if session end fails', () => {
+      // Arrange
+      mockSessionTrackingService.endSession.and.returnValue(throwError(() => new Error('Session end failed')));
+      spyOn(console, 'error');
+      component.ngOnInit();
+      
+      // Spy on the actual snackBar instance
+      const actualSnackBar = component['snackBar'];
+      spyOn(actualSnackBar, 'open');
+
+      // Act
+      component.updateWorkflowStatus('test-finding-id', 'RESOLVED');
+
+      // Assert - workflow update should still succeed
+      expect(mockFindingsService.updateWorkflowStatus).toHaveBeenCalledWith('test-finding-id', 'RESOLVED');
+      expect(actualSnackBar.open).toHaveBeenCalledWith(
+        'Workflow status updated to RESOLVED',
+        'Close',
+        { duration: 3000, panelClass: ['success-snackbar'] }
+      );
+    });
+
+    it('should only call session tracking for valid finding IDs', () => {
+      // Arrange - mock route with null finding ID
+      mockActivatedRoute.snapshot.paramMap.get.and.returnValue(null);
+
+      // Act
+      component.ngOnInit();
+
+      // Assert - session tracking should not be called
+      expect(mockSessionTrackingService.startSession).not.toHaveBeenCalled();
+    });
+
+    it('should call session tracking with correct finding ID from route', () => {
+      // Arrange
+      const testFindingId = 'custom-finding-123';
+      mockActivatedRoute.snapshot.paramMap.get.and.returnValue(testFindingId);
+
+      // Act
+      component.ngOnInit();
+
+      // Assert
+      expect(mockSessionTrackingService.startSession).toHaveBeenCalledWith(testFindingId);
     });
   });
 

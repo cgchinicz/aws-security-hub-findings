@@ -23,7 +23,7 @@ This implementation plan breaks down the security findings workflow feature into
     - Ensure no impact on existing Lambda function structure
     - _Requirements: 1.2, 1.3, 5.1, 5.3_
 
-  - [ ] 2.2 Write property test for ARN parsing
+  - [x] 2.2 Write property test for ARN parsing
     - **Property 3: Finding ID Extraction**
     - **Validates: Requirements 1.3**
 
@@ -110,10 +110,10 @@ This implementation plan breaks down the security findings workflow feature into
     - Verify no regression in existing functionality
     - _Requirements: 1.1, 3.5_
 
-- [ ] 8. Checkpoint - Session Tracking Implementation
+- [x] 8. Checkpoint - Session Tracking Implementation
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Frontend - Findings List Display Enhancement
+- [-] 9. Frontend - Findings List Display Enhancement
   - [ ] 9.1 Enhance FindingsListComponent with session display
     - Add logic to display analyst emails in red for active sessions
     - Ensure normal display for findings without active sessions
