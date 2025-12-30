@@ -83,18 +83,18 @@ This implementation plan breaks down the security findings workflow feature into
     - **Property 13: Error Handling Without Corruption**
     - **Validates: Requirements 5.4**
 
-- [ ] 6. Frontend - Session Tracking Service
-  - [ ] 6.1 Create SessionTrackingService
+- [x] 6. Frontend - Session Tracking Service
+  - [x] 6.1 Create SessionTrackingService
     - Implement JWT token parsing for analyst email extraction
     - Add methods for session start/end API calls
     - Ensure no impact on existing authentication service
     - _Requirements: 1.4, 1.5_
 
-  - [ ] 6.2 Write property test for JWT email extraction
+  - [x] 6.2 Write property test for JWT email extraction
     - **Property 4: JWT Email Extraction**
     - **Validates: Requirements 1.4**
 
-  - [ ] 6.3 Write unit tests for SessionTrackingService
+  - [x] 6.3 Write unit tests for SessionTrackingService
     - Test API call methods and error handling
     - _Requirements: 1.4, 1.5_
 
