@@ -205,6 +205,20 @@ import { map } from 'rxjs/operators';
                 </td>
               </ng-container>
 
+              <!-- Analyst Column -->
+              <ng-container matColumnDef="analyst">
+                <th mat-header-cell *matHeaderCellDef>Analyst</th>
+                <td mat-cell *matCellDef="let finding">
+                  <div class="analyst-info" *ngIf="finding.activeSession; else noAnalyst">
+                    <span class="active-analyst-email">{{ finding.activeSession.analystEmail }}</span>
+                    <span class="session-time">Since: {{ formatSessionTime(finding.activeSession.openedAt) }}</span>
+                  </div>
+                  <ng-template #noAnalyst>
+                    <span class="no-analyst">—</span>
+                  </ng-template>
+                </td>
+              </ng-container>
+
               <!-- Account Column -->
               <ng-container matColumnDef="account">
                 <th mat-header-cell *matHeaderCellDef>Account</th>
@@ -553,7 +567,8 @@ import { map } from 'rxjs/operators';
 
     .product-info,
     .account-info,
-    .timestamp-info {
+    .timestamp-info,
+    .analyst-info {
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -566,9 +581,20 @@ import { map } from 'rxjs/operators';
 
     .product-region,
     .account-id,
-    .created-time {
+    .created-time,
+    .session-time {
       font-size: 11px;
       color: var(--aws-text-secondary);
+    }
+
+    .active-analyst-email {
+      font-weight: 500;
+      color: #d13212; /* AWS red color for active sessions */
+    }
+
+    .no-analyst {
+      color: var(--aws-text-disabled);
+      font-style: italic;
     }
 
     .actions-cell {
@@ -726,7 +752,7 @@ export class FindingsDashboardComponent implements OnInit, OnDestroy {
   loading$: Observable<boolean>;
   error$: Observable<string | null>;
 
-  displayedColumns: string[] = ['select', 'title', 'severity', 'product', 'status', 'account', 'updated', 'actions'];
+  displayedColumns: string[] = ['select', 'title', 'severity', 'product', 'status', 'analyst', 'account', 'updated', 'actions'];
 
   // Filter state
   availableSeverities: string[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATIONAL'];
@@ -1028,5 +1054,33 @@ export class FindingsDashboardComponent implements OnInit, OnDestroy {
 
   openInAwsConsole(url: string): void {
     window.open(url, '_blank');
+  }
+
+  /**
+   * Format session time for display
+   */
+  formatSessionTime(timestamp: string): string {
+    try {
+      const sessionTime = new Date(timestamp);
+      const now = new Date();
+      const diffMs = now.getTime() - sessionTime.getTime();
+      const diffMins = Math.floor(diffMs / (1000 * 60));
+      
+      if (diffMins < 1) {
+        return 'Just now';
+      } else if (diffMins < 60) {
+        return `${diffMins}m ago`;
+      } else {
+        const diffHours = Math.floor(diffMins / 60);
+        if (diffHours < 24) {
+          return `${diffHours}h ago`;
+        } else {
+          return sessionTime.toLocaleDateString();
+        }
+      }
+    } catch (error) {
+      console.error('Error formatting session time:', error);
+      return 'Unknown';
+    }
   }
 }

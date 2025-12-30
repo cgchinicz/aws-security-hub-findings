@@ -36,6 +36,12 @@ export interface SecurityHubFinding {
     Tags?: { [key: string]: string };
   }>;
   
+  // Session tracking fields (new)
+  activeSession?: {
+    analystEmail: string;
+    openedAt: string;
+  };
+  
   // Additional detailed fields
   AwsAccountName?: string;
   CompanyName?: string;

@@ -114,13 +114,13 @@ This implementation plan breaks down the security findings workflow feature into
   - Ensure all tests pass, ask the user if questions arise.
 
 - [-] 9. Frontend - Findings List Display Enhancement
-  - [ ] 9.1 Enhance FindingsListComponent with session display
+  - [x] 9.1 Enhance FindingsListComponent with session display
     - Add logic to display analyst emails in red for active sessions
     - Ensure normal display for findings without active sessions
     - Preserve existing list functionality and performance
     - _Requirements: 2.2, 2.3, 2.4_
 
-  - [ ] 9.2 Write property test for active session display
+  - [x] 9.2 Write property test for active session display
     - **Property 6: Active Session Display**
     - **Validates: Requirements 2.2**
 
