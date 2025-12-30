@@ -9,6 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { FindingsService, SecurityHubFinding } from '../../core/services/findings.service';
+import { SessionTrackingService } from '../../core/services/session-tracking.service';
 import { Observable } from 'rxjs';
 
 @Component({
@@ -1034,6 +1035,7 @@ export class FindingDetailComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private findingsService: FindingsService,
+    private sessionTrackingService: SessionTrackingService,
     private snackBar: MatSnackBar
   ) {
     this.finding$ = new Observable();
@@ -1043,6 +1045,9 @@ export class FindingDetailComponent implements OnInit {
     const findingId = this.route.snapshot.paramMap.get('id');
     if (findingId) {
       this.finding$ = this.findingsService.getFindingById(findingId);
+      
+      // Start session tracking when component loads
+      this.trackSessionStart(findingId);
       
       // DEBUG: Log the finding data
       this.finding$.subscribe(finding => {
@@ -1070,6 +1075,12 @@ export class FindingDetailComponent implements OnInit {
             'Close', 
             { duration: 3000, panelClass: ['success-snackbar'] }
           );
+          
+          // Track session end for RESOLVED or SUPPRESSED status changes
+          if (newStatus === 'RESOLVED' || newStatus === 'SUPPRESSED') {
+            this.trackSessionEnd(findingId, newStatus as 'RESOLVED' | 'SUPPRESSED');
+          }
+          
           // Refresh the finding data
           this.ngOnInit();
         } else {
@@ -1506,6 +1517,46 @@ export class FindingDetailComponent implements OnInit {
         'Close', 
         { duration: 5000, panelClass: ['error-snackbar'] }
       );
+    }
+  }
+
+  /**
+   * Track session start when component loads
+   */
+  private trackSessionStart(findingId: string): void {
+    try {
+      this.sessionTrackingService.startSession(findingId).subscribe({
+        next: () => {
+          console.log('Session tracking started for finding:', findingId);
+        },
+        error: (error) => {
+          console.error('Failed to start session tracking:', error);
+          // Don't show error to user - session tracking is background functionality
+        }
+      });
+    } catch (error) {
+      console.error('Error starting session tracking:', error);
+      // Don't show error to user - session tracking is background functionality
+    }
+  }
+
+  /**
+   * Track session end when status changes to RESOLVED or SUPPRESSED
+   */
+  private trackSessionEnd(findingId: string, status: 'RESOLVED' | 'SUPPRESSED'): void {
+    try {
+      this.sessionTrackingService.endSession(findingId, status).subscribe({
+        next: () => {
+          console.log('Session tracking ended for finding:', findingId, 'with status:', status);
+        },
+        error: (error) => {
+          console.error('Failed to end session tracking:', error);
+          // Don't show error to user - session tracking is background functionality
+        }
+      });
+    } catch (error) {
+      console.error('Error ending session tracking:', error);
+      // Don't show error to user - session tracking is background functionality
     }
   }
 }
