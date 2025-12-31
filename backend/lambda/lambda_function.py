@@ -370,6 +370,35 @@ def lambda_handler(event, context):
                 # Update workflow status
                 result = processor.update_workflow_status(finding_id, workflow_status)
                 
+                # If the status update was successful and the status is RESOLVED or SUPPRESSED,
+                # ensure audit trail preservation
+                if result.get('success') and workflow_status.upper() in ['RESOLVED', 'SUPPRESSED']:
+                    try:
+                        # Extract resolver email from JWT token or use a default
+                        # In a real implementation, this would come from the JWT token
+                        resolver_email = body.get('resolverEmail', 'system@company.com')
+                        
+                        # Use current timestamp
+                        from datetime import datetime, timezone
+                        timestamp = datetime.now(timezone.utc).isoformat()
+                        
+                        # Extract finding ID from ARN if needed
+                        extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
+                        
+                        # Ensure audit trail preservation
+                        workflow_tracker.ensure_audit_trail_preservation(
+                            extracted_finding_id, 
+                            resolver_email, 
+                            timestamp
+                        )
+                        
+                        logger.info(f"Audit trail preserved for finding {extracted_finding_id} resolved via workflow status update")
+                        
+                    except Exception as audit_error:
+                        # Log the error but don't fail the workflow status update
+                        logger.error(f"Failed to preserve audit trail for finding {finding_id}: {str(audit_error)}")
+                        # The workflow status update was successful, so we still return success
+                
                 status_code = 200 if result.get('success') else 400
                 
                 return {

@@ -274,6 +274,121 @@ class WorkflowTracker:
             logger.error(f"Error extracting finding ID from ARN {finding_arn}: {str(e)}")
             raise ValueError(f"Invalid ARN format or unable to extract finding ID: {str(e)}")
     
+    def ensure_audit_trail_preservation(self, finding_id: str, resolver_email: str, timestamp: str) -> None:
+        """
+        Ensure audit trail is preserved for resolved findings.
+        This method handles both explicit session resolution and implicit resolution
+        through workflow status updates.
+        
+        Args:
+            finding_id: The unique finding ID
+            resolver_email: Email of the analyst resolving the finding
+            timestamp: ISO timestamp when finding was resolved
+            
+        Raises:
+            ValueError: If required parameters are missing or invalid
+            ClientError: If DynamoDB operation fails
+        """
+        if not finding_id or not isinstance(finding_id, str):
+            raise ValueError("finding_id is required and must be a string")
+        
+        if not resolver_email or not isinstance(resolver_email, str):
+            raise ValueError("resolver_email is required and must be a string")
+        
+        if not timestamp or not isinstance(timestamp, str):
+            raise ValueError("timestamp is required and must be a string")
+        
+        # Validate email format (basic validation)
+        if '@' not in resolver_email:
+            raise ValueError("resolver_email must be a valid email address")
+        
+        try:
+            logger.info(f"Ensuring audit trail preservation for finding {finding_id}")
+            
+            # Check if session record exists
+            existing_session = self.get_session_by_finding_id(finding_id)
+            
+            if existing_session:
+                # Update existing session with resolution data
+                logger.info(f"Updating existing session with resolution data for finding {finding_id}")
+                self.update_session_resolution(finding_id, resolver_email, timestamp)
+            else:
+                # Create a new session record for findings resolved without explicit session tracking
+                # This ensures complete audit trail even if session wasn't explicitly started
+                logger.info(f"Creating audit trail record for finding {finding_id} resolved without explicit session")
+                
+                # Calculate TTL (30 days from now)
+                ttl = int((datetime.now(timezone.utc).timestamp()) + (30 * 24 * 60 * 60))
+                
+                # Create audit record with resolution data
+                audit_record = {
+                    'finding_id': finding_id,
+                    'opener_email': resolver_email,  # Same as resolver if no explicit session
+                    'open_timestamp': timestamp,     # Use resolution time as open time
+                    'resolver_email': resolver_email,
+                    'resolution_timestamp': timestamp,
+                    'ttl': ttl
+                }
+                
+                # Put audit record in DynamoDB
+                self.table.put_item(Item=audit_record)
+                
+                logger.info(f"Successfully created audit trail record for finding {finding_id}")
+            
+        except ClientError as e:
+            logger.error(f"DynamoDB error ensuring audit trail for finding {finding_id}: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error ensuring audit trail for finding {finding_id}: {str(e)}")
+            raise
+    
+    def get_audit_trail(self, finding_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Retrieve complete audit trail for a specific finding.
+        
+        Args:
+            finding_id: The unique finding ID
+            
+        Returns:
+            Complete audit trail record or None if not found
+            
+        Raises:
+            ValueError: If finding_id is invalid
+            ClientError: If DynamoDB operation fails
+        """
+        if not finding_id or not isinstance(finding_id, str):
+            raise ValueError("finding_id is required and must be a string")
+        
+        try:
+            logger.info(f"Retrieving audit trail for finding {finding_id}")
+            
+            response = self.table.get_item(Key={'finding_id': finding_id})
+            
+            if 'Item' in response:
+                audit_record = response['Item']
+                logger.info(f"Found audit trail for finding {finding_id}")
+                
+                # Return structured audit trail
+                return {
+                    'finding_id': audit_record.get('finding_id'),
+                    'opener_email': audit_record.get('opener_email'),
+                    'open_timestamp': audit_record.get('open_timestamp'),
+                    'resolver_email': audit_record.get('resolver_email'),
+                    'resolution_timestamp': audit_record.get('resolution_timestamp'),
+                    'is_resolved': bool(audit_record.get('resolution_timestamp', '')),
+                    'ttl': audit_record.get('ttl')
+                }
+            else:
+                logger.info(f"No audit trail found for finding {finding_id}")
+                return None
+                
+        except ClientError as e:
+            logger.error(f"DynamoDB error retrieving audit trail for finding {finding_id}: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error retrieving audit trail for finding {finding_id}: {str(e)}")
+            raise
+    
     def delete_session(self, finding_id: str) -> None:
         """
         Delete a session record (for cleanup/testing purposes).
