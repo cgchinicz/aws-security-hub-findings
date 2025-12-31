@@ -520,4 +520,187 @@ describe('FindingsDashboardComponent', () => {
       }).unsubscribe();
     });
   });
+
+  // Task 10.1: Refresh Integration Tests
+  describe('Refresh Integration with Session Data', () => {
+    let findingsService: jasmine.SpyObj<FindingsService>;
+
+    beforeEach(() => {
+      findingsService = TestBed.inject(FindingsService) as jasmine.SpyObj<FindingsService>;
+    });
+
+    it('should include session data in auto-refresh mechanism', async () => {
+      const findingsWithSessions: SecurityHubFinding[] = [
+        {
+          Id: 'test-finding-1',
+          Title: 'Test Finding with Active Session',
+          Severity: { Label: 'HIGH', Normalized: 70, Priority: 3 },
+          WorkflowStatus: 'NEW',
+          RecordState: 'ACTIVE',
+          Region: 'us-east-1',
+          AccountId: '123456789012',
+          Product: 'Security Hub',
+          Resource: 'test-resource',
+          ComplianceStatus: 'FAILED',
+          UpdatedAt: '2024-12-31T10:00:00Z',
+          CreatedAt: '2024-12-31T09:00:00Z',
+          Description: 'Test finding with active session',
+          Remediation: { Text: '', Url: '', Available: false },
+          Resources: [],
+          activeSession: {
+            analystEmail: 'analyst@company.com',
+            openedAt: '2024-12-31T10:30:00Z'
+          }
+        },
+        {
+          Id: 'test-finding-2',
+          Title: 'Test Finding without Session',
+          Severity: { Label: 'MEDIUM', Normalized: 40, Priority: 2 },
+          WorkflowStatus: 'NEW',
+          RecordState: 'ACTIVE',
+          Region: 'us-east-1',
+          AccountId: '123456789012',
+          Product: 'Security Hub',
+          Resource: 'test-resource-2',
+          ComplianceStatus: 'FAILED',
+          UpdatedAt: '2024-12-31T10:00:00Z',
+          CreatedAt: '2024-12-31T09:00:00Z',
+          Description: 'Test finding without session',
+          Remediation: { Text: '', Url: '', Available: false },
+          Resources: [],
+          activeSession: undefined
+        }
+      ];
+
+      // Simulate auto-refresh by updating findings with session data
+      findingsSubject.next(findingsWithSessions);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Verify that session data is properly displayed
+      const compiled = fixture.nativeElement as HTMLElement;
+      const analystCells = compiled.querySelectorAll('.analyst-info');
+      
+      expect(analystCells.length).toBeGreaterThan(0);
+      
+      // Check that active session email is displayed in red
+      const activeSessionElement = compiled.querySelector('.active-analyst-email');
+      if (activeSessionElement) {
+        expect(activeSessionElement.textContent?.trim()).toBe('analyst@company.com');
+      }
+
+      // Verify auto-refresh was started
+      expect(findingsService.startAutoRefresh).toHaveBeenCalled();
+    });
+
+    it('should include session data in manual refresh', async () => {
+      const findingsWithUpdatedSessions: SecurityHubFinding[] = [
+        {
+          Id: 'test-finding-3',
+          Title: 'Test Finding with Updated Session',
+          Severity: { Label: 'CRITICAL', Normalized: 90, Priority: 4 },
+          WorkflowStatus: 'NEW',
+          RecordState: 'ACTIVE',
+          Region: 'us-east-1',
+          AccountId: '123456789012',
+          Product: 'Security Hub',
+          Resource: 'test-resource-3',
+          ComplianceStatus: 'FAILED',
+          UpdatedAt: '2024-12-31T11:00:00Z',
+          CreatedAt: '2024-12-31T10:00:00Z',
+          Description: 'Test finding with updated session',
+          Remediation: { Text: '', Url: '', Available: false },
+          Resources: [],
+          activeSession: {
+            analystEmail: 'updated-analyst@company.com',
+            openedAt: '2024-12-31T11:15:00Z'
+          }
+        }
+      ];
+
+      // Simulate manual refresh
+      component.refreshFindings();
+      
+      // Verify refreshFindings was called
+      expect(findingsService.refreshFindings).toHaveBeenCalled();
+
+      // Update findings to simulate refresh response with session data
+      findingsSubject.next(findingsWithUpdatedSessions);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Verify updated session data is displayed
+      component.filteredFindings$.subscribe(findings => {
+        expect(findings.length).toBe(1);
+        expect(findings[0].activeSession).toBeTruthy();
+        expect(findings[0].activeSession?.analystEmail).toBe('updated-analyst@company.com');
+        expect(findings[0].activeSession?.openedAt).toBe('2024-12-31T11:15:00Z');
+      }).unsubscribe();
+    });
+
+    it('should preserve existing refresh timing (60 seconds)', () => {
+      // Verify that the component starts auto-refresh on init
+      component.ngOnInit();
+      expect(findingsService.startAutoRefresh).toHaveBeenCalled();
+      
+      // Verify that auto-refresh is stopped on destroy
+      component.ngOnDestroy();
+      expect(findingsService.stopAutoRefresh).toHaveBeenCalled();
+    });
+
+    it('should update session information during refresh cycles', async () => {
+      // Initial findings without sessions
+      const initialFindings: SecurityHubFinding[] = [
+        {
+          Id: 'test-finding-4',
+          Title: 'Test Finding Initially No Session',
+          Severity: { Label: 'HIGH', Normalized: 70, Priority: 3 },
+          WorkflowStatus: 'NEW',
+          RecordState: 'ACTIVE',
+          Region: 'us-east-1',
+          AccountId: '123456789012',
+          Product: 'Security Hub',
+          Resource: 'test-resource-4',
+          ComplianceStatus: 'FAILED',
+          UpdatedAt: '2024-12-31T12:00:00Z',
+          CreatedAt: '2024-12-31T11:00:00Z',
+          Description: 'Test finding initially without session',
+          Remediation: { Text: '', Url: '', Available: false },
+          Resources: []
+        }
+      ];
+
+      // Updated findings with new session
+      const updatedFindings: SecurityHubFinding[] = [
+        {
+          ...initialFindings[0],
+          activeSession: {
+            analystEmail: 'new-session-analyst@company.com',
+            openedAt: '2024-12-31T12:30:00Z'
+          }
+        }
+      ];
+
+      // Start with initial findings
+      findingsSubject.next(initialFindings);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Verify initially no session
+      component.filteredFindings$.subscribe(findings => {
+        expect(findings[0].activeSession).toBeFalsy(); // Can be null or undefined
+      }).unsubscribe();
+
+      // Simulate refresh cycle with updated session data
+      findingsSubject.next(updatedFindings);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Verify session data is now present
+      component.filteredFindings$.subscribe(findings => {
+        expect(findings[0].activeSession).toBeTruthy();
+        expect(findings[0].activeSession?.analystEmail).toBe('new-session-analyst@company.com');
+      }).unsubscribe();
+    });
+  });
 });

@@ -124,19 +124,19 @@ This implementation plan breaks down the security findings workflow feature into
     - **Property 6: Active Session Display**
     - **Validates: Requirements 2.2**
 
-  - [ ] 9.3 Write unit tests for FindingsListComponent enhancements
+  - [x] 9.3 Write unit tests for FindingsListComponent enhancements
     - Test session display logic and styling
     - Verify pagination and filtering still work correctly
     - _Requirements: 2.2, 2.3, 2.4_
 
-- [ ] 10. Frontend - Refresh Integration
-  - [ ] 10.1 Integrate session data with existing refresh mechanisms
+- [x] 10. Frontend - Refresh Integration
+  - [x] 10.1 Integrate session data with existing refresh mechanisms
     - Ensure auto-refresh (60-second) includes session updates
     - Ensure manual refresh button includes session updates
     - Preserve existing refresh timing and behavior
     - _Requirements: 2.5, 4.2, 4.4, 4.5_
 
-  - [ ] 10.2 Write integration tests for refresh mechanisms
+  - [x] 10.2 Write integration tests for refresh mechanisms
     - Test that session data updates during refresh cycles
     - Verify existing refresh functionality remains intact
     - _Requirements: 2.5, 4.2, 4.4, 4.5_
