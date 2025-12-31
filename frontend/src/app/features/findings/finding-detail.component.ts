@@ -1046,11 +1046,13 @@ export class FindingDetailComponent implements OnInit {
     if (findingId) {
       this.finding$ = this.findingsService.getFindingById(findingId);
       
-      // Start session tracking when component loads
-      this.trackSessionStart(findingId);
-      
-      // DEBUG: Log the finding data
+      // Start session tracking when component loads (only for CRITICAL and HIGH severity)
       this.finding$.subscribe(finding => {
+        if (finding && this.shouldTrackSession(finding)) {
+          this.trackSessionStart(findingId);
+        }
+        
+        // DEBUG: Log the finding data
         console.log('🔍 DEBUG: Finding data received:', finding);
         console.log('🔍 DEBUG: ProductFields:', finding?.ProductFields);
         console.log('🔍 DEBUG: ProductFields keys:', finding?.ProductFields ? Object.keys(finding.ProductFields) : 'No ProductFields');
@@ -1076,9 +1078,14 @@ export class FindingDetailComponent implements OnInit {
             { duration: 3000, panelClass: ['success-snackbar'] }
           );
           
-          // Track session end for RESOLVED or SUPPRESSED status changes
+          // Track session end for RESOLVED or SUPPRESSED status changes (only for CRITICAL/HIGH severity)
           if (newStatus === 'RESOLVED' || newStatus === 'SUPPRESSED') {
-            this.trackSessionEnd(findingId, newStatus as 'RESOLVED' | 'SUPPRESSED');
+            // Get current finding data to check severity
+            this.finding$.subscribe(finding => {
+              if (finding && this.shouldTrackSession(finding)) {
+                this.trackSessionEnd(findingId, newStatus as 'RESOLVED' | 'SUPPRESSED');
+              }
+            }).unsubscribe(); // Unsubscribe immediately since we only need current value
           }
           
           // Refresh the finding data
@@ -1518,6 +1525,19 @@ export class FindingDetailComponent implements OnInit {
         { duration: 5000, panelClass: ['error-snackbar'] }
       );
     }
+  }
+
+  /**
+   * Determine if session tracking should be enabled for this finding
+   * Only track sessions for CRITICAL and HIGH severity findings
+   */
+  private shouldTrackSession(finding: any): boolean {
+    if (!finding || !finding.Severity || !finding.Severity.Label) {
+      return false;
+    }
+    
+    const severity = finding.Severity.Label.toUpperCase();
+    return severity === 'CRITICAL' || severity === 'HIGH';
   }
 
   /**

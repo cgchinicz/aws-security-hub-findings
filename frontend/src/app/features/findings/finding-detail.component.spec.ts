@@ -95,12 +95,48 @@ describe('FindingDetailComponent', () => {
   });
 
   describe('Session Tracking', () => {
-    it('should start session tracking when component initializes', () => {
+    it('should start session tracking when component initializes for HIGH severity finding', () => {
       // Act
       component.ngOnInit();
 
       // Assert
       expect(mockSessionTrackingService.startSession).toHaveBeenCalledWith('test-finding-id');
+    });
+
+    it('should start session tracking for CRITICAL severity finding', () => {
+      // Arrange
+      const criticalFinding = { ...mockFinding, Severity: { Label: 'CRITICAL' as const, Normalized: 100, Priority: 100 } };
+      mockFindingsService.getFindingById.and.returnValue(of(criticalFinding));
+
+      // Act
+      component.ngOnInit();
+
+      // Assert
+      expect(mockSessionTrackingService.startSession).toHaveBeenCalledWith('test-finding-id');
+    });
+
+    it('should NOT start session tracking for MEDIUM severity finding', () => {
+      // Arrange
+      const mediumFinding = { ...mockFinding, Severity: { Label: 'MEDIUM' as const, Normalized: 50, Priority: 50 } };
+      mockFindingsService.getFindingById.and.returnValue(of(mediumFinding));
+
+      // Act
+      component.ngOnInit();
+
+      // Assert
+      expect(mockSessionTrackingService.startSession).not.toHaveBeenCalled();
+    });
+
+    it('should NOT start session tracking for LOW severity finding', () => {
+      // Arrange
+      const lowFinding = { ...mockFinding, Severity: { Label: 'LOW' as const, Normalized: 30, Priority: 30 } };
+      mockFindingsService.getFindingById.and.returnValue(of(lowFinding));
+
+      // Act
+      component.ngOnInit();
+
+      // Assert
+      expect(mockSessionTrackingService.startSession).not.toHaveBeenCalled();
     });
 
     it('should handle session start errors gracefully', () => {
@@ -129,7 +165,7 @@ describe('FindingDetailComponent', () => {
       expect(mockSessionTrackingService.startSession).toHaveBeenCalledWith('test-finding-id');
     });
 
-    it('should end session tracking when status changes to RESOLVED', () => {
+    it('should end session tracking when status changes to RESOLVED for HIGH severity finding', () => {
       // Arrange
       component.ngOnInit(); // Initialize component first
 
@@ -140,8 +176,10 @@ describe('FindingDetailComponent', () => {
       expect(mockSessionTrackingService.endSession).toHaveBeenCalledWith('test-finding-id', 'RESOLVED');
     });
 
-    it('should end session tracking when status changes to SUPPRESSED', () => {
+    it('should end session tracking when status changes to SUPPRESSED for CRITICAL severity finding', () => {
       // Arrange
+      const criticalFinding = { ...mockFinding, Severity: { Label: 'CRITICAL' as const, Normalized: 100, Priority: 100 } };
+      mockFindingsService.getFindingById.and.returnValue(of(criticalFinding));
       component.ngOnInit(); // Initialize component first
 
       // Act
@@ -149,6 +187,32 @@ describe('FindingDetailComponent', () => {
 
       // Assert
       expect(mockSessionTrackingService.endSession).toHaveBeenCalledWith('test-finding-id', 'SUPPRESSED');
+    });
+
+    it('should NOT end session tracking when status changes to RESOLVED for MEDIUM severity finding', () => {
+      // Arrange
+      const mediumFinding = { ...mockFinding, Severity: { Label: 'MEDIUM' as const, Normalized: 50, Priority: 50 } };
+      mockFindingsService.getFindingById.and.returnValue(of(mediumFinding));
+      component.ngOnInit(); // Initialize component first
+
+      // Act
+      component.updateWorkflowStatus('test-finding-id', 'RESOLVED');
+
+      // Assert
+      expect(mockSessionTrackingService.endSession).not.toHaveBeenCalled();
+    });
+
+    it('should NOT end session tracking when status changes to SUPPRESSED for LOW severity finding', () => {
+      // Arrange
+      const lowFinding = { ...mockFinding, Severity: { Label: 'LOW' as const, Normalized: 30, Priority: 30 } };
+      mockFindingsService.getFindingById.and.returnValue(of(lowFinding));
+      component.ngOnInit(); // Initialize component first
+
+      // Act
+      component.updateWorkflowStatus('test-finding-id', 'SUPPRESSED');
+
+      // Assert
+      expect(mockSessionTrackingService.endSession).not.toHaveBeenCalled();
     });
 
     it('should not end session tracking when status changes to NEW', () => {
