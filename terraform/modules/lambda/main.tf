@@ -193,5 +193,10 @@ data "archive_file" "lambda_zip" {
     content  = file("${path.root}/../backend/lambda/error_handler.py")
     filename = "error_handler.py"
   }
+  
+  source {
+    content  = file("${path.root}/../backend/lambda/workflow_tracker.py")
+    filename = "workflow_tracker.py"
+  }
 }
 

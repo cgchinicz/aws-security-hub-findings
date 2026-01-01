@@ -21,7 +21,7 @@ def lambda_handler(event, context):
         processor = SecurityHubProcessor()
         
         # Initialize Workflow Tracker
-        table_name = os.environ.get('WORKFLOW_TRACKER_TABLE', 'workflow_tracker')
+        table_name = os.environ.get('WORKFLOW_TRACKER_TABLE_NAME', 'workflow_tracker')
         workflow_tracker = WorkflowTracker(table_name=table_name)
         
         # Extract HTTP method and path
