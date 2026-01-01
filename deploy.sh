@@ -212,9 +212,9 @@ deploy_infrastructure() {
     cd ..
 }
 
-# Verify DynamoDB table creation
+# Verify DynamoDB table creation and session tracking functionality
 verify_dynamodb_table() {
-    print_status "Verifying DynamoDB table creation..."
+    print_status "Verifying DynamoDB table creation and session tracking functionality..."
     
     cd terraform
     
@@ -234,15 +234,25 @@ verify_dynamodb_table() {
             GSI_COUNT=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query 'length(Table.GlobalSecondaryIndexes)' --output text)
             TTL_STATUS=$(aws dynamodb describe-time-to-live --table-name "$TABLE_NAME" --query 'TimeToLiveDescription.TimeToLiveStatus' --output text 2>/dev/null || echo "DISABLED")
             
+            # Get GSI details for verification
+            GSI_NAMES=$(aws dynamodb describe-table --table-name "$TABLE_NAME" --query 'Table.GlobalSecondaryIndexes[].IndexName' --output text 2>/dev/null || echo "")
+            
             print_status "Table schema verification:"
             print_status "  Hash Key: $HASH_KEY"
-            print_status "  Global Secondary Indexes: $GSI_COUNT"
+            print_status "  Global Secondary Indexes: $GSI_COUNT ($GSI_NAMES)"
             print_status "  TTL Status: $TTL_STATUS"
             
-            if [ "$HASH_KEY" = "finding_id" ] && [ "$GSI_COUNT" = "1" ] && [ "$TTL_STATUS" = "ENABLED" ]; then
-                print_success "DynamoDB table schema is correctly configured"
+            # Enhanced verification for session tracking requirements
+            if [ "$HASH_KEY" = "finding_id" ] && [ "$GSI_COUNT" = "2" ] && [ "$TTL_STATUS" = "ENABLED" ]; then
+                print_success "DynamoDB table schema is correctly configured for session tracking"
+                print_success "✅ Session tracking functionality is ready"
+                print_status "  - Finding sessions will be tracked by finding_id"
+                print_status "  - Analyst queries optimized with GSI indexes"
+                print_status "  - Automatic cleanup enabled with TTL"
             else
                 print_warning "DynamoDB table schema may not be fully configured as expected"
+                print_warning "Expected: Hash Key=finding_id, GSI Count=2, TTL=ENABLED"
+                print_warning "Actual: Hash Key=$HASH_KEY, GSI Count=$GSI_COUNT, TTL=$TTL_STATUS"
             fi
         else
             print_error "DynamoDB table '$TABLE_NAME' status: $TABLE_STATUS"
@@ -285,12 +295,21 @@ get_outputs() {
     echo "✅ No API keys required for authentication"
     echo "✅ ENTRA (Azure AD) integration via Cognito User Pool"
     echo
+    echo "🔄 Session Tracking Features:"
+    echo "============================"
+    echo "✅ Real-time analyst session tracking enabled"
+    echo "✅ Duplicate work prevention for critical/high findings"
+    echo "✅ Complete audit trail for finding resolution"
+    echo "✅ Visual indicators for active sessions (red email display)"
+    echo "✅ Automatic session cleanup with TTL"
+    echo
     echo "📝 Next Steps:"
     echo "1. Wait a few minutes for CloudFront distribution to fully deploy"
     echo "2. Ensure your Cognito User Pool has users configured"
     echo "3. Test the application by visiting the custom domain URL"
-    echo "4. Monitor CloudWatch logs for any issues"
-    echo "5. Authentication now uses embedded configuration - no setup required!"
+    echo "4. Test session tracking by opening finding details with multiple analysts"
+    echo "5. Monitor CloudWatch logs for any issues"
+    echo "6. Authentication now uses embedded configuration - no setup required!"
     echo
 }
 

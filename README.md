@@ -281,6 +281,151 @@ sequenceDiagram
 6. **Cache Invalidation**: Automatic CloudFront cache clearing
 7. **Reliability**: Consistent file hashing and change detection
 
+## 🔗 API Documentation
+
+### Session Tracking Endpoints
+
+The application includes new API endpoints for managing analyst session tracking:
+
+#### Start Session Tracking
+```http
+POST /findings/{findingId}/session/start
+Authorization: Bearer {jwt-id-token}
+Content-Type: application/json
+
+{
+  "findingId": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+  "analystEmail": "analyst@company.com",
+  "timestamp": "2024-12-29T10:30:00Z"
+}
+```
+
+**Response:**
+```json
+{
+  "statusCode": 200,
+  "message": "Session started successfully"
+}
+```
+
+#### End Session Tracking
+```http
+POST /findings/{findingId}/session/end
+Authorization: Bearer {jwt-id-token}
+Content-Type: application/json
+
+{
+  "findingId": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+  "status": "RESOLVED",
+  "resolverEmail": "analyst@company.com",
+  "timestamp": "2024-12-29T11:45:00Z"
+}
+```
+
+**Response:**
+```json
+{
+  "statusCode": 200,
+  "message": "Session ended successfully"
+}
+```
+
+#### Enhanced Findings Endpoint
+The existing `/findings` endpoint now includes session information:
+
+```http
+GET /findings
+Authorization: Bearer {jwt-id-token}
+```
+
+**Enhanced Response:**
+```json
+{
+  "findings": [
+    {
+      "id": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+      "title": "S3 bucket encryption not enabled",
+      "severity": "HIGH",
+      "status": "NEW",
+      "description": "S3 bucket does not have encryption enabled",
+      "resources": [...],
+      "activeSession": {
+        "analystEmail": "analyst@company.com",
+        "openedAt": "2024-12-29T10:30:00Z"
+      }
+    },
+    {
+      "id": "another-finding-id",
+      "title": "Another security finding",
+      "severity": "CRITICAL",
+      "status": "NEW",
+      "description": "Another security issue",
+      "resources": [...]
+      // No activeSession field means no analyst is currently reviewing
+    }
+  ]
+}
+```
+
+### Session Data Model
+
+#### DynamoDB Workflow_Tracker Table Schema
+```json
+{
+  "finding_id": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+  "opener_email": "analyst1@company.com",
+  "open_timestamp": "2024-12-29T10:30:00Z",
+  "resolver_email": "analyst1@company.com",
+  "resolution_timestamp": "2024-12-29T11:45:00Z",
+  "ttl": 1735574700
+}
+```
+
+#### Key Features:
+- **Primary Key**: `finding_id` (extracted from Security Hub ARN)
+- **Global Secondary Indexes**: 
+  - `analyst-email-index` on `opener_email`
+  - `resolver-email-index` on `resolver_email`
+- **TTL**: Automatic cleanup of old records
+- **Active Sessions**: Records without `resolution_timestamp`
+
+### Authentication Requirements
+
+All session tracking endpoints require:
+- **JWT ID Token** in Authorization header
+- **Valid Cognito User Pool token** with email claim
+- **API Gateway Cognito Authorizer** validation
+
+### Error Handling
+
+The session tracking system includes comprehensive error handling:
+
+#### Graceful Degradation
+- If DynamoDB is unavailable, findings retrieval continues without session data
+- Session tracking failures don't affect core finding display functionality
+- Error responses include detailed messages for troubleshooting
+
+#### Common Error Responses
+```json
+// Invalid finding ID format
+{
+  "statusCode": 400,
+  "error": "Invalid finding ID format"
+}
+
+// DynamoDB service error
+{
+  "statusCode": 500,
+  "error": "Session tracking temporarily unavailable"
+}
+
+// Unauthorized access
+{
+  "statusCode": 401,
+  "error": "Invalid or expired token"
+}
+```
+
 ## ⚙️ Configuration
 
 ### Required AWS Resources
@@ -369,6 +514,22 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 
 ## 🌟 Features
 
+### 🆕 Version 2.1 Features
+
+#### **Real-time Session Tracking**
+- 🔄 **Analyst Session Management** - Track which analysts are currently reviewing specific findings
+- 🚫 **Duplicate Work Prevention** - Visual indicators prevent multiple analysts from working on the same critical/high findings
+- 👥 **Active Session Display** - Red email indicators show which analyst is currently reviewing each finding
+- 📋 **Complete Audit Trail** - Full tracking of who opened and resolved findings with timestamps
+- ⚡ **Real-time Updates** - Session information updates automatically with existing 60-second refresh cycle
+- 🗄️ **Persistent Storage** - Session data stored in DynamoDB with automatic cleanup via TTL
+
+#### **Enhanced API Endpoints**
+- 🔗 **Session Tracking API** - New endpoints for starting and ending finding review sessions
+- 📊 **Enriched Findings Data** - Existing `/findings` endpoint now includes active session information
+- 🔄 **Backward Compatibility** - All existing functionality preserved while adding session features
+- 🛡️ **Error Handling** - Graceful degradation when session tracking is unavailable
+
 ### 🆕 Version 2.0 Features
 
 #### **Professional AWS Console-Style UI**
@@ -424,6 +585,44 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 - 🚨 Error tracking and alerting capabilities
 
 ## 📋 Changelog
+
+### Version 2.1.0 (January 2025)
+
+#### 🔄 Real-time Session Tracking System
+- **Analyst Session Management**: Track which analysts are currently reviewing specific findings
+  - Automatic session start when opening finding details
+  - Session end tracking when changing finding status to RESOLVED/SUPPRESSED
+  - Real-time session display with visual indicators (red email text)
+
+- **Duplicate Work Prevention**: Prevent multiple analysts from working on same critical/high findings
+  - Visual indicators show active sessions in findings list
+  - Complete audit trail for accountability and compliance
+  - Automatic session cleanup with TTL for data management
+
+- **Enhanced API Endpoints**: New session tracking functionality
+  - `POST /findings/{id}/session/start` - Start analyst session tracking
+  - `POST /findings/{id}/session/end` - End session with resolution data
+  - Enhanced `GET /findings` - Now includes active session information
+  - Backward compatibility maintained for existing functionality
+
+#### 🗄️ Infrastructure Enhancements
+- **DynamoDB Workflow Tracker**: New table for session audit trail
+  - Primary key on `finding_id` for efficient lookups
+  - Global Secondary Indexes for analyst queries
+  - TTL enabled for automatic data cleanup
+  - Integrated with existing Terraform infrastructure
+
+- **Enhanced Deployment Pipeline**: Updated deployment script
+  - Automatic DynamoDB table verification
+  - Enhanced schema validation and status reporting
+  - Comprehensive deployment feedback with session tracking status
+  - Backward compatibility ensured throughout deployment process
+
+#### 🔒 Security & Reliability
+- **Graceful Error Handling**: Session tracking failures don't affect core functionality
+  - Findings display continues even if session tracking is unavailable
+  - Comprehensive error logging and monitoring
+  - Proper JWT token validation for all session endpoints
 
 ### Version 2.0.0 (December 2025)
 
