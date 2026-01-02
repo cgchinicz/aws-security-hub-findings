@@ -55,6 +55,7 @@ class WorkflowTracker:
         
         try:
             logger.info(f"Creating session for finding {finding_id} by analyst {analyst_email}")
+            logger.info(f"DEBUG CREATE: finding_id='{finding_id}', length={len(finding_id)}")
             
             # Calculate TTL (30 days from now)
             ttl = int((datetime.now(timezone.utc).timestamp()) + (30 * 24 * 60 * 60))
@@ -111,7 +112,8 @@ class WorkflowTracker:
         try:
             logger.info(f"Updating session resolution for finding {finding_id} by analyst {resolver_email}")
             
-            # Update the existing record
+            # Update the existing record - only set resolver_email and resolution_timestamp
+            # Do NOT modify opener_email or open_timestamp
             response = self.table.update_item(
                 Key={'finding_id': finding_id},
                 UpdateExpression='SET resolver_email = :resolver_email, resolution_timestamp = :resolution_timestamp',
@@ -119,14 +121,20 @@ class WorkflowTracker:
                     ':resolver_email': resolver_email,
                     ':resolution_timestamp': timestamp
                 },
-                ReturnValues='UPDATED_NEW'
+                ConditionExpression='attribute_exists(finding_id)',  # Ensure record exists
+                ReturnValues='ALL_NEW'
             )
             
             logger.info(f"Successfully updated session resolution for finding {finding_id}")
+            logger.info(f"Updated record: {response.get('Attributes', {})}")
             
         except ClientError as e:
-            logger.error(f"DynamoDB error updating session resolution for finding {finding_id}: {str(e)}")
-            raise
+            if e.response['Error']['Code'] == 'ConditionalCheckFailedException':
+                logger.error(f"No existing session found for finding {finding_id} - cannot update resolution")
+                raise ValueError(f"No existing session found for finding {finding_id}")
+            else:
+                logger.error(f"DynamoDB error updating session resolution for finding {finding_id}: {str(e)}")
+                raise
         except Exception as e:
             logger.error(f"Unexpected error updating session resolution for finding {finding_id}: {str(e)}")
             raise
@@ -309,32 +317,23 @@ class WorkflowTracker:
             # Check if session record exists
             existing_session = self.get_session_by_finding_id(finding_id)
             
+            logger.info(f"DEBUG: existing_session for {finding_id}: {existing_session}")
+            
             if existing_session:
                 # Update existing session with resolution data
                 logger.info(f"Updating existing session with resolution data for finding {finding_id}")
-                self.update_session_resolution(finding_id, resolver_email, timestamp)
+                logger.info(f"DEBUG: Preserving opener_email: {existing_session.get('opener_email', 'NOT_FOUND')}")
+                
+                # Only update if not already resolved
+                if not existing_session.get('resolver_email'):
+                    self.update_session_resolution(finding_id, resolver_email, timestamp)
+                else:
+                    logger.info(f"Session for finding {finding_id} already resolved by {existing_session.get('resolver_email')}")
             else:
-                # Create a new session record for findings resolved without explicit session tracking
-                # This ensures complete audit trail even if session wasn't explicitly started
-                logger.info(f"Creating audit trail record for finding {finding_id} resolved without explicit session")
-                
-                # Calculate TTL (30 days from now)
-                ttl = int((datetime.now(timezone.utc).timestamp()) + (30 * 24 * 60 * 60))
-                
-                # Create audit record with resolution data
-                audit_record = {
-                    'finding_id': finding_id,
-                    'opener_email': resolver_email,  # Same as resolver if no explicit session
-                    'open_timestamp': timestamp,     # Use resolution time as open time
-                    'resolver_email': resolver_email,
-                    'resolution_timestamp': timestamp,
-                    'ttl': ttl
-                }
-                
-                # Put audit record in DynamoDB
-                self.table.put_item(Item=audit_record)
-                
-                logger.info(f"Successfully created audit trail record for finding {finding_id}")
+                # No existing session found - this means the finding was resolved without explicit session tracking
+                # We don't create artificial audit records with fake timestamps
+                logger.info(f"No existing session found for finding {finding_id} - finding resolved without explicit session tracking")
+                logger.info(f"Audit trail: Finding {finding_id} was resolved by {resolver_email} at {timestamp} without prior session tracking")
             
         except ClientError as e:
             logger.error(f"DynamoDB error ensuring audit trail for finding {finding_id}: {str(e)}")

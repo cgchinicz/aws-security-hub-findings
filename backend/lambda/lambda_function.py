@@ -30,6 +30,118 @@ def lambda_handler(event, context):
         
         logger.info(f"Processing {http_method} request for path: {path}")
         
+        # Handle session status check endpoint
+        if http_method == 'GET' and path.startswith('/findings/') and path.endswith('/session/status'):
+            try:
+                # Extract finding ID from path: /findings/{id}/session/status
+                path_parts = path.split('/')
+                if len(path_parts) >= 4:
+                    # Find the /session/status part and reconstruct the finding ID
+                    session_status_index = -1
+                    for i, part in enumerate(path_parts):
+                        if part == 'session' and i + 1 < len(path_parts) and path_parts[i + 1] == 'status':
+                            session_status_index = i
+                            break
+                    
+                    if session_status_index > 2:
+                        # Reconstruct the finding ID from parts between /findings/ and /session/status
+                        finding_id_parts = path_parts[2:session_status_index]
+                        finding_id = '/'.join(finding_id_parts)
+                        
+                        logger.info(f"🔍 SESSION STATUS CHECK: Checking status for finding_id: '{finding_id}'")
+                    else:
+                        logger.error(f"Could not find session/status in path: {path}")
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'Invalid path format - could not locate session/status'
+                            })
+                        }
+                    
+                    # Extract finding ID from ARN if needed
+                    extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
+                    
+                    logger.info(f"🔍 SESSION STATUS CHECK: Extracted finding_id: '{extracted_finding_id}'")
+                    
+                    # Check if session exists
+                    existing_session = workflow_tracker.get_session_by_finding_id(extracted_finding_id)
+                    
+                    if existing_session:
+                        # Session exists - return session info
+                        is_active = not existing_session.get('resolver_email')  # Active if no resolver
+                        
+                        return {
+                            'statusCode': 200,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'hasActiveSession': is_active,
+                                'sessionExists': True,
+                                'openerEmail': existing_session.get('opener_email', ''),
+                                'openTimestamp': existing_session.get('open_timestamp', ''),
+                                'resolverEmail': existing_session.get('resolver_email', ''),
+                                'resolutionTimestamp': existing_session.get('resolution_timestamp', ''),
+                                'findingId': extracted_finding_id
+                            })
+                        }
+                    else:
+                        # No session exists
+                        return {
+                            'statusCode': 200,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'hasActiveSession': False,
+                                'sessionExists': False,
+                                'findingId': extracted_finding_id
+                            })
+                        }
+                else:
+                    return {
+                        'statusCode': 400,
+                        'headers': {
+                            'Content-Type': 'application/json',
+                            'Access-Control-Allow-Origin': '*',
+                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                        },
+                        'body': json.dumps({
+                            'error': 'Bad Request',
+                            'message': 'Invalid path format'
+                        })
+                    }
+                    
+            except Exception as e:
+                logger.error(f"Error checking session status: {str(e)}")
+                return {
+                    'statusCode': 500,
+                    'headers': {
+                        'Content-Type': 'application/json',
+                        'Access-Control-Allow-Origin': '*',
+                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    },
+                    'body': json.dumps({
+                        'error': 'Internal Server Error',
+                        'message': 'Failed to check session status'
+                    })
+                }
+
         # Handle session start endpoint
         if http_method == 'POST' and path.startswith('/findings/') and path.endswith('/session/start'):
             try:
@@ -49,7 +161,7 @@ def lambda_handler(event, context):
                         finding_id_parts = path_parts[2:session_start_index]
                         finding_id = '/'.join(finding_id_parts)
                         
-                        logger.info(f"Extracted finding ID: {finding_id}")
+                        logger.info(f"🔍 SESSION START DEBUG: Reconstructed finding_id from path: '{finding_id}'")
                     else:
                         logger.error(f"Could not find session/start in path: {path}")
                         return {
@@ -104,6 +216,9 @@ def lambda_handler(event, context):
                     
                     # Extract finding ID from ARN if needed
                     extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
+                    
+                    logger.info(f"🔍 SESSION START DEBUG: Final extracted_finding_id: '{extracted_finding_id}'")
+                    logger.info(f"🔍 SESSION START DEBUG: analyst_email: '{analyst_email}', timestamp: '{timestamp}'")
                     
                     # Create session
                     workflow_tracker.create_session(extracted_finding_id, analyst_email, timestamp)
@@ -432,14 +547,30 @@ def lambda_handler(event, context):
                     try:
                         # Extract resolver email from JWT token or use a default
                         # In a real implementation, this would come from the JWT token
-                        resolver_email = body.get('resolverEmail', 'system@company.com')
+                        resolver_email = body.get('resolverEmail')
+                        
+                        # If no resolver email in body, try to extract from JWT token
+                        if not resolver_email:
+                            # Extract email from JWT token in the Authorization header
+                            try:
+                                auth_claims = event.get('requestContext', {}).get('authorizer', {}).get('claims', {})
+                                resolver_email = auth_claims.get('email', 'system@company.com')
+                                logger.info(f"🔍 WORKFLOW UPDATE DEBUG: Extracted resolver_email from JWT: '{resolver_email}'")
+                            except Exception as jwt_error:
+                                logger.error(f"Error extracting email from JWT: {jwt_error}")
+                                resolver_email = 'system@company.com'
                         
                         # Use current timestamp
                         from datetime import datetime, timezone
                         timestamp = datetime.now(timezone.utc).isoformat()
                         
+                        logger.info(f"🔍 WORKFLOW UPDATE DEBUG: Original finding_id from body: '{finding_id}'")
+                        
                         # Extract finding ID from ARN if needed
                         extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
+                        
+                        logger.info(f"🔍 WORKFLOW UPDATE DEBUG: Extracted finding_id: '{extracted_finding_id}'")
+                        logger.info(f"🔍 WORKFLOW UPDATE DEBUG: resolver_email: '{resolver_email}', timestamp: '{timestamp}'")
                         
                         # Ensure audit trail preservation
                         workflow_tracker.ensure_audit_trail_preservation(

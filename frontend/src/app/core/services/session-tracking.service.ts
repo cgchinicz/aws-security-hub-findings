@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { Observable, throwError, of } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface SessionStartRequest {
@@ -17,6 +17,16 @@ export interface SessionEndRequest {
   timestamp: string;
 }
 
+export interface SessionStatusResponse {
+  hasActiveSession: boolean;
+  sessionExists: boolean;
+  openerEmail?: string;
+  openTimestamp?: string;
+  resolverEmail?: string;
+  resolutionTimestamp?: string;
+  findingId: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -25,45 +35,112 @@ export class SessionTrackingService {
   constructor(private http: HttpClient) {}
 
   /**
-   * Start a session for a finding
+   * Check if there's an active session for a finding
+   */
+  checkSessionStatus(findingId: string): Observable<SessionStatusResponse> {
+    console.log('🔍 SessionTrackingService.checkSessionStatus called with findingId:', findingId);
+    
+    return this.http.get<SessionStatusResponse>(`${environment.apiUrl}/findings/${findingId}/session/status`)
+      .pipe(
+        catchError(error => {
+          console.error('Error checking session status:', error);
+          return throwError(() => error);
+        })
+      );
+  }
+
+  /**
+   * Start a session for a finding (only if no active session exists)
    */
   startSession(findingId: string): Observable<void> {
     console.log('🔍 SessionTrackingService.startSession called with findingId:', findingId);
     
-    try {
-      console.log('🔍 Getting analyst email...');
-      const analystEmail = this.getAnalystEmail();
-      console.log('🔍 Analyst email obtained:', analystEmail);
-      
-      const timestamp = this.getCurrentTimestamp();
-      console.log('🔍 Timestamp generated:', timestamp);
+    // First, check if there's already an active session
+    return this.checkSessionStatus(findingId).pipe(
+      switchMap((statusResponse: SessionStatusResponse) => {
+        console.log('🔍 Session status check result:', statusResponse);
+        
+        if (statusResponse.hasActiveSession) {
+          console.log('🔍 Active session already exists, skipping session creation');
+          console.log(`🔍 Existing session opened by: ${statusResponse.openerEmail}`);
+          
+          // Return a completed observable without creating a new session
+          return of(undefined);
+        } else {
+          console.log('🔍 No active session found, creating new session');
+          
+          // Proceed with creating a new session
+          try {
+            console.log('🔍 Getting analyst email...');
+            const analystEmail = this.getAnalystEmail();
+            console.log('🔍 Analyst email obtained:', analystEmail);
+            
+            const timestamp = this.getCurrentTimestamp();
+            console.log('🔍 Timestamp generated:', timestamp);
 
-      const request: SessionStartRequest = {
-        findingId,
-        analystEmail,
-        timestamp
-      };
+            const request: SessionStartRequest = {
+              findingId,
+              analystEmail,
+              timestamp
+            };
 
-      console.log('🔍 Making POST request to start session:', request);
-      console.log('🔍 API URL:', `${environment.apiUrl}/findings/${findingId}/session/start`);
+            console.log('🔍 Making POST request to start session:', request);
+            console.log('🔍 API URL:', `${environment.apiUrl}/findings/${findingId}/session/start`);
 
-      return this.http.post<void>(`${environment.apiUrl}/findings/${findingId}/session/start`, request)
-        .pipe(
-          catchError(error => {
-            console.error('❌ Error starting session:', error);
-            console.error('❌ Error details:', {
-              status: error.status,
-              statusText: error.statusText,
-              message: error.message,
-              error: error.error
-            });
+            return this.http.post<void>(`${environment.apiUrl}/findings/${findingId}/session/start`, request)
+              .pipe(
+                catchError(error => {
+                  console.error('❌ Error starting session:', error);
+                  console.error('❌ Error details:', {
+                    status: error.status,
+                    statusText: error.statusText,
+                    message: error.message,
+                    error: error.error
+                  });
+                  return throwError(() => error);
+                })
+              );
+          } catch (error) {
+            console.error('❌ Error preparing session start request:', error);
             return throwError(() => error);
-          })
-        );
-    } catch (error) {
-      console.error('❌ Error preparing session start request:', error);
-      return throwError(() => error);
-    }
+          }
+        }
+      }),
+      catchError(error => {
+        console.error('❌ Error in startSession (session status check failed):', error);
+        // If session status check fails, proceed with creating session anyway
+        // This ensures backward compatibility
+        console.log('🔍 Session status check failed, proceeding with session creation as fallback');
+        
+        try {
+          console.log('🔍 Getting analyst email (fallback)...');
+          const analystEmail = this.getAnalystEmail();
+          console.log('🔍 Analyst email obtained (fallback):', analystEmail);
+          
+          const timestamp = this.getCurrentTimestamp();
+          console.log('🔍 Timestamp generated (fallback):', timestamp);
+
+          const request: SessionStartRequest = {
+            findingId,
+            analystEmail,
+            timestamp
+          };
+
+          console.log('🔍 Making POST request to start session (fallback):', request);
+
+          return this.http.post<void>(`${environment.apiUrl}/findings/${findingId}/session/start`, request)
+            .pipe(
+              catchError(sessionError => {
+                console.error('❌ Error starting session (fallback):', sessionError);
+                return throwError(() => sessionError);
+              })
+            );
+        } catch (prepError) {
+          console.error('❌ Error preparing session start request (fallback):', prepError);
+          return throwError(() => prepError);
+        }
+      })
+    );
   }
 
   /**
