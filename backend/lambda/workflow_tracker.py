@@ -64,10 +64,11 @@ class WorkflowTracker:
                 'finding_id': finding_id,
                 'opener_email': analyst_email,
                 'open_timestamp': timestamp,
-                'resolver_email': '',  # Empty until resolved
                 'resolution_timestamp': '',  # Empty until resolved
                 'ttl': ttl
             }
+            # Note: resolver_email is not included until the session is resolved
+            # to avoid DynamoDB GSI validation errors with empty string values
             
             # Put item in DynamoDB
             self.table.put_item(Item=session_record)

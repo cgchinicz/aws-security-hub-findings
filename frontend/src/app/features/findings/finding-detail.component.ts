@@ -1042,14 +1042,22 @@ export class FindingDetailComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    console.log('🔍 DEBUG: ngOnInit called');
     const findingId = this.route.snapshot.paramMap.get('id');
+    console.log('🔍 DEBUG: findingId from route:', findingId);
+    
     if (findingId) {
       this.finding$ = this.findingsService.getFindingById(findingId);
       
       // Start session tracking when component loads (only for CRITICAL and HIGH severity)
       this.finding$.subscribe(finding => {
+        console.log('🔍 DEBUG: finding$ subscription triggered with finding:', finding);
+        
         if (finding && this.shouldTrackSession(finding)) {
+          console.log('🔍 DEBUG: shouldTrackSession returned true, calling trackSessionStart');
           this.trackSessionStart(findingId);
+        } else {
+          console.log('🔍 DEBUG: shouldTrackSession returned false or no finding');
         }
         
         // DEBUG: Log the finding data
@@ -1057,6 +1065,9 @@ export class FindingDetailComponent implements OnInit {
         console.log('🔍 DEBUG: ProductFields:', finding?.ProductFields);
         console.log('🔍 DEBUG: ProductFields keys:', finding?.ProductFields ? Object.keys(finding.ProductFields) : 'No ProductFields');
       });
+    } else {
+      console.log('🔍 DEBUG: No findingId found in route');
+    }
     }
   }
 
@@ -1532,18 +1543,30 @@ export class FindingDetailComponent implements OnInit {
    * Only track sessions for CRITICAL and HIGH severity findings
    */
   private shouldTrackSession(finding: any): boolean {
+    console.log('shouldTrackSession called with finding:', {
+      id: finding?.Id,
+      severity: finding?.Severity?.Label,
+      hasId: !!finding?.Id,
+      hasSeverity: !!finding?.Severity?.Label
+    });
+    
     if (!finding || !finding.Severity || !finding.Severity.Label) {
+      console.log('shouldTrackSession: false - missing finding data');
       return false;
     }
     
     const severity = finding.Severity.Label.toUpperCase();
-    return severity === 'CRITICAL' || severity === 'HIGH';
+    const shouldTrack = severity === 'CRITICAL' || severity === 'HIGH';
+    
+    console.log('shouldTrackSession:', shouldTrack, 'for severity:', severity);
+    return shouldTrack;
   }
 
   /**
    * Track session start when component loads
    */
   private trackSessionStart(findingId: string): void {
+    console.log('trackSessionStart called for finding:', findingId);
     try {
       this.sessionTrackingService.startSession(findingId).subscribe({
         next: () => {

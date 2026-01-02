@@ -34,9 +34,37 @@ def lambda_handler(event, context):
         if http_method == 'POST' and path.startswith('/findings/') and path.endswith('/session/start'):
             try:
                 # Extract finding ID from path: /findings/{id}/session/start
+                # The finding ID might be an ARN with slashes, so we need to reconstruct it
                 path_parts = path.split('/')
                 if len(path_parts) >= 4:
-                    finding_id = path_parts[2]  # /findings/{id}/session/start
+                    # Find the /session/start part and reconstruct the finding ID
+                    session_start_index = -1
+                    for i, part in enumerate(path_parts):
+                        if part == 'session' and i + 1 < len(path_parts) and path_parts[i + 1] == 'start':
+                            session_start_index = i
+                            break
+                    
+                    if session_start_index > 2:
+                        # Reconstruct the finding ID from parts between /findings/ and /session/start
+                        finding_id_parts = path_parts[2:session_start_index]
+                        finding_id = '/'.join(finding_id_parts)
+                        
+                        logger.info(f"Extracted finding ID: {finding_id}")
+                    else:
+                        logger.error(f"Could not find session/start in path: {path}")
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'Invalid path format - could not locate session/start'
+                            })
+                        }
                     
                     # Parse request body
                     body = json.loads(event.get('body', '{}'))
@@ -158,9 +186,37 @@ def lambda_handler(event, context):
         if http_method == 'POST' and path.startswith('/findings/') and path.endswith('/session/end'):
             try:
                 # Extract finding ID from path: /findings/{id}/session/end
+                # The finding ID might be an ARN with slashes, so we need to reconstruct it
                 path_parts = path.split('/')
                 if len(path_parts) >= 4:
-                    finding_id = path_parts[2]  # /findings/{id}/session/end
+                    # Find the /session/end part and reconstruct the finding ID
+                    session_end_index = -1
+                    for i, part in enumerate(path_parts):
+                        if part == 'session' and i + 1 < len(path_parts) and path_parts[i + 1] == 'end':
+                            session_end_index = i
+                            break
+                    
+                    if session_end_index > 2:
+                        # Reconstruct the finding ID from parts between /findings/ and /session/end
+                        finding_id_parts = path_parts[2:session_end_index]
+                        finding_id = '/'.join(finding_id_parts)
+                        
+                        logger.info(f"Extracted finding ID: {finding_id}")
+                    else:
+                        logger.error(f"Could not find session/end in path: {path}")
+                        return {
+                            'statusCode': 400,
+                            'headers': {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*',
+                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
+                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                            },
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'Invalid path format - could not locate session/end'
+                            })
+                        }
                     
                     # Parse request body
                     body = json.loads(event.get('body', '{}'))

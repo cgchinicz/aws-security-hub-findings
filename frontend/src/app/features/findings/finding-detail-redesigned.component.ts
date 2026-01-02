@@ -12,6 +12,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatDividerModule } from '@angular/material/divider';
 import { FindingsService, SecurityHubFinding } from '../../core/services/findings.service';
+import { SessionTrackingService } from '../../core/services/session-tracking.service';
 import { Observable } from 'rxjs';
 
 @Component({
@@ -876,15 +877,37 @@ export class FindingDetailRedesignedComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private findingsService: FindingsService,
+    private sessionTrackingService: SessionTrackingService,
     private snackBar: MatSnackBar
   ) {
     this.finding$ = new Observable();
   }
 
   ngOnInit(): void {
+    console.log('🔍 DEBUG: FindingDetailRedesignedComponent ngOnInit called');
     const findingId = this.route.snapshot.paramMap.get('id');
+    console.log('🔍 DEBUG: findingId from route:', findingId);
+    
     if (findingId) {
       this.finding$ = this.findingsService.getFindingById(findingId);
+      
+      // Start session tracking when component loads (only for CRITICAL and HIGH severity)
+      this.finding$.subscribe(finding => {
+        console.log('🔍 DEBUG: finding$ subscription triggered with finding:', finding);
+        
+        if (finding && this.shouldTrackSession(finding)) {
+          console.log('🔍 DEBUG: shouldTrackSession returned true, calling trackSessionStart');
+          this.trackSessionStart(findingId);
+        } else {
+          console.log('🔍 DEBUG: shouldTrackSession returned false or no finding');
+        }
+        
+        // DEBUG: Log the finding data
+        console.log('🔍 DEBUG: Finding data received:', finding);
+        console.log('🔍 DEBUG: Finding severity:', finding?.Severity?.Label);
+      });
+    } else {
+      console.log('🔍 DEBUG: No findingId found in route');
     }
   }
 
@@ -909,6 +932,17 @@ export class FindingDetailRedesignedComponent implements OnInit {
             'Close', 
             { duration: 3000, panelClass: ['success-snackbar'] }
           );
+          
+          // Track session end for RESOLVED or SUPPRESSED status changes (only for CRITICAL/HIGH severity)
+          if (newStatus === 'RESOLVED' || newStatus === 'SUPPRESSED') {
+            // Get current finding data to check severity
+            this.finding$.subscribe(finding => {
+              if (finding && this.shouldTrackSession(finding)) {
+                this.trackSessionEnd(findingId, newStatus as 'RESOLVED' | 'SUPPRESSED');
+              }
+            }).unsubscribe(); // Unsubscribe immediately since we only need current value
+          }
+          
           // Refresh the finding data
           this.ngOnInit();
         } else {
@@ -1220,6 +1254,72 @@ export class FindingDetailRedesignedComponent implements OnInit {
         'Close', 
         { duration: 5000, panelClass: ['error-snackbar'] }
       );
+    }
+  }
+
+  /**
+   * Determine if session tracking should be enabled for this finding
+   * Only track sessions for CRITICAL and HIGH severity findings
+   */
+  private shouldTrackSession(finding: any): boolean {
+    console.log('🔍 shouldTrackSession called with finding:', {
+      id: finding?.Id,
+      severity: finding?.Severity?.Label,
+      hasId: !!finding?.Id,
+      hasSeverity: !!finding?.Severity?.Label
+    });
+    
+    if (!finding || !finding.Severity || !finding.Severity.Label) {
+      console.log('🔍 shouldTrackSession: false - missing finding data');
+      return false;
+    }
+    
+    const severity = finding.Severity.Label.toUpperCase();
+    const shouldTrack = severity === 'CRITICAL' || severity === 'HIGH';
+    
+    console.log('🔍 shouldTrackSession:', shouldTrack, 'for severity:', severity);
+    return shouldTrack;
+  }
+
+  /**
+   * Track session start when component loads
+   */
+  private trackSessionStart(findingId: string): void {
+    console.log('🔍 trackSessionStart called for finding:', findingId);
+    try {
+      this.sessionTrackingService.startSession(findingId).subscribe({
+        next: () => {
+          console.log('✅ Session tracking started for finding:', findingId);
+        },
+        error: (error) => {
+          console.error('❌ Failed to start session tracking:', error);
+          // Don't show error to user - session tracking is background functionality
+        }
+      });
+    } catch (error) {
+      console.error('❌ Error starting session tracking:', error);
+      // Don't show error to user - session tracking is background functionality
+    }
+  }
+
+  /**
+   * Track session end when status changes to RESOLVED or SUPPRESSED
+   */
+  private trackSessionEnd(findingId: string, status: 'RESOLVED' | 'SUPPRESSED'): void {
+    console.log('🔍 trackSessionEnd called for finding:', findingId, 'with status:', status);
+    try {
+      this.sessionTrackingService.endSession(findingId, status).subscribe({
+        next: () => {
+          console.log('✅ Session tracking ended for finding:', findingId, 'with status:', status);
+        },
+        error: (error) => {
+          console.error('❌ Failed to end session tracking:', error);
+          // Don't show error to user - session tracking is background functionality
+        }
+      });
+    } catch (error) {
+      console.error('❌ Error ending session tracking:', error);
+      // Don't show error to user - session tracking is background functionality
     }
   }
 }

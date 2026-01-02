@@ -89,9 +89,12 @@ function getCognitoConfigFromEnv() {
 function updateEnvironmentFile(filePath, cognitoConfig, isProduction = false) {
   console.log(`📝 Updating ${filePath} with Cognito configuration...`);
   
+  // Get API Gateway ID from environment variable or use the actual deployed ID
+  const apiGatewayId = process.env.API_GATEWAY_ID || 'rshuboi4oh';
+  
   const environmentContent = `export const environment = {
   production: ${isProduction},
-  apiUrl: 'https://{{API_GATEWAY_ID}}.execute-api.us-east-1.amazonaws.com/prod',
+  apiUrl: 'https://${apiGatewayId}.execute-api.us-east-1.amazonaws.com/prod',
   cognito: {
     clientId: '${cognitoConfig.clientId}',
     clientSecret: '${cognitoConfig.clientSecret}',

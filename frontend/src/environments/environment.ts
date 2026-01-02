@@ -1,6 +1,6 @@
 export const environment = {
   production: false,
-  apiUrl: 'https://{{API_GATEWAY_ID}}.execute-api.us-east-1.amazonaws.com/prod',
+  apiUrl: 'https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod',
   cognito: {
     clientId: '4a2vb2k79v0niig5o1vj6vev00',
     clientSecret: 'pi2fdoi95ffdft42b6n6nqbvv0v7mv3mjluo40996b18oac4lu6',
