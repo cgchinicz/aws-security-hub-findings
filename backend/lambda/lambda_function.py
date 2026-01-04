@@ -9,6 +9,16 @@ from workflow_tracker import WorkflowTracker
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
+def get_cors_headers():
+    """Get consistent CORS headers for all responses"""
+    return {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,Accept,Origin,Referer',
+        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS,DELETE',
+        'Access-Control-Allow-Credentials': 'false'
+    }
+
 def lambda_handler(event, context):
     """
     Main Lambda handler for Security Hub findings
@@ -53,12 +63,7 @@ def lambda_handler(event, context):
                         logger.error(f"Could not find session/status in path: {path}")
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'Invalid path format - could not locate session/status'
@@ -79,12 +84,7 @@ def lambda_handler(event, context):
                         
                         return {
                             'statusCode': 200,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'hasActiveSession': is_active,
                                 'sessionExists': True,
@@ -99,12 +99,7 @@ def lambda_handler(event, context):
                         # No session exists
                         return {
                             'statusCode': 200,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'hasActiveSession': False,
                                 'sessionExists': False,
@@ -114,12 +109,7 @@ def lambda_handler(event, context):
                 else:
                     return {
                         'statusCode': 400,
-                        'headers': {
-                            'Content-Type': 'application/json',
-                            'Access-Control-Allow-Origin': '*',
-                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                        },
+                        'headers': get_cors_headers(),
                         'body': json.dumps({
                             'error': 'Bad Request',
                             'message': 'Invalid path format'
@@ -130,12 +120,7 @@ def lambda_handler(event, context):
                 logger.error(f"Error checking session status: {str(e)}")
                 return {
                     'statusCode': 500,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Internal Server Error',
                         'message': 'Failed to check session status'
@@ -166,12 +151,7 @@ def lambda_handler(event, context):
                         logger.error(f"Could not find session/start in path: {path}")
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'Invalid path format - could not locate session/start'
@@ -187,12 +167,7 @@ def lambda_handler(event, context):
                     if not analyst_email:
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'analystEmail is required in request body'
@@ -202,12 +177,7 @@ def lambda_handler(event, context):
                     if not timestamp:
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'timestamp is required in request body'
@@ -225,12 +195,7 @@ def lambda_handler(event, context):
                     
                     return {
                         'statusCode': 201,
-                        'headers': {
-                            'Content-Type': 'application/json',
-                            'Access-Control-Allow-Origin': '*',
-                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                        },
+                        'headers': get_cors_headers(),
                         'body': json.dumps({
                             'success': True,
                             'message': 'Session started successfully',
@@ -240,12 +205,7 @@ def lambda_handler(event, context):
                 else:
                     return {
                         'statusCode': 400,
-                        'headers': {
-                            'Content-Type': 'application/json',
-                            'Access-Control-Allow-Origin': '*',
-                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                        },
+                        'headers': get_cors_headers(),
                         'body': json.dumps({
                             'error': 'Bad Request',
                             'message': 'Invalid path format'
@@ -255,12 +215,7 @@ def lambda_handler(event, context):
             except json.JSONDecodeError:
                 return {
                     'statusCode': 400,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Bad Request',
                         'message': 'Invalid JSON in request body'
@@ -270,12 +225,7 @@ def lambda_handler(event, context):
                 logger.error(f"Validation error in session start: {str(e)}")
                 return {
                     'statusCode': 400,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Bad Request',
                         'message': str(e)
@@ -285,12 +235,7 @@ def lambda_handler(event, context):
                 logger.error(f"Error starting session: {str(e)}")
                 return {
                     'statusCode': 500,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Internal Server Error',
                         'message': 'Failed to start session'
@@ -321,12 +266,7 @@ def lambda_handler(event, context):
                         logger.error(f"Could not find session/end in path: {path}")
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'Invalid path format - could not locate session/end'
@@ -343,12 +283,7 @@ def lambda_handler(event, context):
                     if not resolver_email:
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'resolverEmail is required in request body'
@@ -358,12 +293,7 @@ def lambda_handler(event, context):
                     if not timestamp:
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'timestamp is required in request body'
@@ -373,12 +303,7 @@ def lambda_handler(event, context):
                     if not status or status not in ['RESOLVED', 'SUPPRESSED']:
                         return {
                             'statusCode': 400,
-                            'headers': {
-                                'Content-Type': 'application/json',
-                                'Access-Control-Allow-Origin': '*',
-                                'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                                'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                            },
+                            'headers': get_cors_headers(),
                             'body': json.dumps({
                                 'error': 'Bad Request',
                                 'message': 'status is required and must be RESOLVED or SUPPRESSED'
@@ -388,17 +313,32 @@ def lambda_handler(event, context):
                     # Extract finding ID from ARN if needed
                     extracted_finding_id = workflow_tracker.extract_finding_id(finding_id)
                     
+                    logger.info(f"🔍 SESSION END DEBUG: Final extracted_finding_id: '{extracted_finding_id}'")
+                    logger.info(f"🔍 SESSION END DEBUG: resolver_email: '{resolver_email}', timestamp: '{timestamp}', status: '{status}'")
+                    
+                    # Check if session exists before trying to update
+                    existing_session = workflow_tracker.get_session_by_finding_id(extracted_finding_id)
+                    if not existing_session:
+                        logger.error(f"No existing session found for finding {extracted_finding_id}")
+                        return {
+                            'statusCode': 404,
+                            'headers': get_cors_headers(),
+                            'body': json.dumps({
+                                'error': 'Not Found',
+                                'message': f'No active session found for finding {extracted_finding_id}'
+                            })
+                        }
+                    
+                    logger.info(f"🔍 SESSION END DEBUG: Found existing session: {existing_session}")
+                    
                     # Update session resolution
                     workflow_tracker.update_session_resolution(extracted_finding_id, resolver_email, timestamp)
                     
+                    logger.info(f"🔍 SESSION END DEBUG: Successfully updated session resolution")
+                    
                     return {
                         'statusCode': 200,
-                        'headers': {
-                            'Content-Type': 'application/json',
-                            'Access-Control-Allow-Origin': '*',
-                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                        },
+                        'headers': get_cors_headers(),
                         'body': json.dumps({
                             'success': True,
                             'message': 'Session ended successfully',
@@ -409,12 +349,7 @@ def lambda_handler(event, context):
                 else:
                     return {
                         'statusCode': 400,
-                        'headers': {
-                            'Content-Type': 'application/json',
-                            'Access-Control-Allow-Origin': '*',
-                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                        },
+                        'headers': get_cors_headers(),
                         'body': json.dumps({
                             'error': 'Bad Request',
                             'message': 'Invalid path format'
@@ -424,12 +359,7 @@ def lambda_handler(event, context):
             except json.JSONDecodeError:
                 return {
                     'statusCode': 400,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Bad Request',
                         'message': 'Invalid JSON in request body'
@@ -439,12 +369,7 @@ def lambda_handler(event, context):
                 logger.error(f"Validation error in session end: {str(e)}")
                 return {
                     'statusCode': 400,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Bad Request',
                         'message': str(e)
@@ -454,12 +379,7 @@ def lambda_handler(event, context):
                 logger.error(f"Error ending session: {str(e)}")
                 return {
                     'statusCode': 500,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Internal Server Error',
                         'message': 'Failed to end session'
@@ -479,12 +399,7 @@ def lambda_handler(event, context):
                 
                 return {
                     'statusCode': 200,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps(enriched_findings, default=str)
                 }
             except Exception as e:
@@ -492,12 +407,7 @@ def lambda_handler(event, context):
                 # Return findings without session data if enrichment fails (graceful degradation)
                 return {
                     'statusCode': 200,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps(findings, default=str)
                 }
         
@@ -511,12 +421,7 @@ def lambda_handler(event, context):
                 if not finding_id:
                     return {
                         'statusCode': 400,
-                        'headers': {
-                            'Content-Type': 'application/json',
-                            'Access-Control-Allow-Origin': '*',
-                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                        },
+                        'headers': get_cors_headers(),
                         'body': json.dumps({
                             'error': 'Bad Request',
                             'message': 'findingId is required in request body'
@@ -526,12 +431,7 @@ def lambda_handler(event, context):
                 if not workflow_status:
                     return {
                         'statusCode': 400,
-                        'headers': {
-                            'Content-Type': 'application/json',
-                            'Access-Control-Allow-Origin': '*',
-                            'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                            'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                        },
+                        'headers': get_cors_headers(),
                         'body': json.dumps({
                             'error': 'Bad Request',
                             'message': 'workflowStatus is required in request body'
@@ -590,24 +490,14 @@ def lambda_handler(event, context):
                 
                 return {
                     'statusCode': status_code,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps(result, default=str)
                 }
                 
             except json.JSONDecodeError:
                 return {
                     'statusCode': 400,
-                    'headers': {
-                        'Content-Type': 'application/json',
-                        'Access-Control-Allow-Origin': '*',
-                        'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                        'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
-                    },
+                    'headers': get_cors_headers(),
                     'body': json.dumps({
                         'error': 'Bad Request',
                         'message': 'Invalid JSON in request body'
@@ -620,8 +510,9 @@ def lambda_handler(event, context):
                 'statusCode': 200,
                 'headers': {
                     'Access-Control-Allow-Origin': '*',
-                    'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token',
-                    'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS'
+                    'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,Accept,Origin,Referer',
+                    'Access-Control-Allow-Methods': 'GET,PUT,POST,OPTIONS,DELETE',
+                    'Access-Control-Allow-Credentials': 'false'
                 },
                 'body': ''
             }
@@ -630,10 +521,7 @@ def lambda_handler(event, context):
             logger.warning(f"Unsupported method/path: {http_method} {path}")
             return {
                 'statusCode': 404,
-                'headers': {
-                    'Content-Type': 'application/json',
-                    'Access-Control-Allow-Origin': '*'
-                },
+                'headers': get_cors_headers(),
                 'body': json.dumps({
                     'error': 'Not Found',
                     'message': f'Path {path} not found'

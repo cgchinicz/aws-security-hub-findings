@@ -30,6 +30,7 @@ class WorkflowTracker:
     def create_session(self, finding_id: str, analyst_email: str, timestamp: str) -> None:
         """
         Create a new session record for a finding.
+        Only creates if no existing record exists - prevents overwriting.
         
         Args:
             finding_id: The unique finding ID extracted from ARN
@@ -57,6 +58,14 @@ class WorkflowTracker:
             logger.info(f"Creating session for finding {finding_id} by analyst {analyst_email}")
             logger.info(f"DEBUG CREATE: finding_id='{finding_id}', length={len(finding_id)}")
             
+            # First check if a record already exists
+            existing_session = self.get_session_by_finding_id(finding_id)
+            
+            if existing_session:
+                logger.info(f"Session already exists for finding {finding_id} - opened by {existing_session.get('opener_email')} at {existing_session.get('open_timestamp')}")
+                logger.info(f"Current analyst {analyst_email} attempting to open already tracked finding - no action taken")
+                return  # Do nothing - record already exists
+            
             # Calculate TTL (30 days from now)
             ttl = int((datetime.now(timezone.utc).timestamp()) + (30 * 24 * 60 * 60))
             
@@ -71,14 +80,22 @@ class WorkflowTracker:
             # Note: resolver_email is not included until the session is resolved
             # to avoid DynamoDB GSI validation errors with empty string values
             
-            # Put item in DynamoDB
-            self.table.put_item(Item=session_record)
+            # Put item in DynamoDB with condition to prevent overwrite
+            # This is a safety net in case of race conditions
+            self.table.put_item(
+                Item=session_record,
+                ConditionExpression='attribute_not_exists(finding_id)'
+            )
             
             logger.info(f"Successfully created session record for finding {finding_id}")
             
         except ClientError as e:
-            logger.error(f"DynamoDB error creating session for finding {finding_id}: {str(e)}")
-            raise
+            if e.response['Error']['Code'] == 'ConditionalCheckFailedException':
+                logger.info(f"Session already exists for finding {finding_id} - race condition detected, no action taken")
+                return  # Record already exists, this is fine
+            else:
+                logger.error(f"DynamoDB error creating session for finding {finding_id}: {str(e)}")
+                raise
         except Exception as e:
             logger.error(f"Unexpected error creating session for finding {finding_id}: {str(e)}")
             raise
@@ -110,7 +127,8 @@ class WorkflowTracker:
             raise ValueError("resolver_email must be a valid email address")
         
         try:
-            logger.info(f"Updating session resolution for finding {finding_id} by analyst {resolver_email}")
+            logger.info(f"🔍 UPDATE RESOLUTION DEBUG: Updating session resolution for finding {finding_id} by analyst {resolver_email}")
+            logger.info(f"🔍 UPDATE RESOLUTION DEBUG: finding_id='{finding_id}', resolver_email='{resolver_email}', timestamp='{timestamp}'")
             
             # Update the existing record - only set resolver_email and resolution_timestamp
             # Do NOT modify opener_email or open_timestamp
@@ -125,18 +143,18 @@ class WorkflowTracker:
                 ReturnValues='ALL_NEW'
             )
             
-            logger.info(f"Successfully updated session resolution for finding {finding_id}")
-            logger.info(f"Updated record: {response.get('Attributes', {})}")
+            logger.info(f"🔍 UPDATE RESOLUTION DEBUG: Successfully updated session resolution for finding {finding_id}")
+            logger.info(f"🔍 UPDATE RESOLUTION DEBUG: Updated record: {response.get('Attributes', {})}")
             
         except ClientError as e:
             if e.response['Error']['Code'] == 'ConditionalCheckFailedException':
-                logger.error(f"No existing session found for finding {finding_id} - cannot update resolution")
+                logger.error(f"🔍 UPDATE RESOLUTION ERROR: No existing session found for finding {finding_id} - cannot update resolution")
                 raise ValueError(f"No existing session found for finding {finding_id}")
             else:
-                logger.error(f"DynamoDB error updating session resolution for finding {finding_id}: {str(e)}")
+                logger.error(f"🔍 UPDATE RESOLUTION ERROR: DynamoDB error updating session resolution for finding {finding_id}: {str(e)}")
                 raise
         except Exception as e:
-            logger.error(f"Unexpected error updating session resolution for finding {finding_id}: {str(e)}")
+            logger.error(f"🔍 UPDATE RESOLUTION ERROR: Unexpected error updating session resolution for finding {finding_id}: {str(e)}")
             raise
     
     def get_active_sessions(self) -> Dict[str, Dict[str, str]]:
