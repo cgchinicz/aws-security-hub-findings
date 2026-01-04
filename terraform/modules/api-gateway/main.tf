@@ -88,6 +88,19 @@ resource "aws_api_gateway_method" "findings_proxy_post" {
   }
 }
 
+# GET method for /findings/{proxy+} (handles session status checks)
+resource "aws_api_gateway_method" "findings_proxy_get" {
+  rest_api_id   = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id   = aws_api_gateway_resource.findings_proxy_resource.id
+  http_method   = "GET"
+  authorization = "COGNITO_USER_POOLS"
+  authorizer_id = aws_api_gateway_authorizer.cognito_authorizer.id
+
+  request_parameters = {
+    "method.request.path.proxy" = true
+  }
+}
+
 # OPTIONS method for /findings/{proxy+} (CORS)
 resource "aws_api_gateway_method" "findings_proxy_options" {
   rest_api_id   = aws_api_gateway_rest_api.security_hub_api.id
@@ -145,6 +158,17 @@ resource "aws_api_gateway_integration" "findings_proxy_post_lambda_integration" 
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
   resource_id = aws_api_gateway_resource.findings_proxy_resource.id
   http_method = aws_api_gateway_method.findings_proxy_post.http_method
+
+  integration_http_method = "POST"
+  type                   = "AWS_PROXY"
+  uri                    = var.lambda_function_invoke_arn
+}
+
+# Lambda integration for GET method on proxy resource
+resource "aws_api_gateway_integration" "findings_proxy_get_lambda_integration" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.findings_proxy_resource.id
+  http_method = aws_api_gateway_method.findings_proxy_get.http_method
 
   integration_http_method = "POST"
   type                   = "AWS_PROXY"
@@ -225,6 +249,20 @@ resource "aws_api_gateway_method_response" "findings_proxy_post_response" {
   }
 }
 
+# Method response for GET on proxy resource
+resource "aws_api_gateway_method_response" "findings_proxy_get_response" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.findings_proxy_resource.id
+  http_method = aws_api_gateway_method.findings_proxy_get.http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+  }
+}
+
 # Method response for OPTIONS on proxy resource (CORS)
 resource "aws_api_gateway_method_response" "findings_proxy_options_response" {
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
@@ -295,11 +333,13 @@ resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
     aws_api_gateway_method.findings_options,
     aws_api_gateway_method.findings_put,
     aws_api_gateway_method.findings_proxy_post,
+    aws_api_gateway_method.findings_proxy_get,
     aws_api_gateway_method.findings_proxy_options,
     aws_api_gateway_integration.findings_lambda_integration,
     aws_api_gateway_integration.findings_cors_integration,
     aws_api_gateway_integration.findings_put_lambda_integration,
     aws_api_gateway_integration.findings_proxy_post_lambda_integration,
+    aws_api_gateway_integration.findings_proxy_get_lambda_integration,
     aws_api_gateway_integration.findings_proxy_cors_integration,
   ]
 
@@ -313,11 +353,13 @@ resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
       aws_api_gateway_method.findings_options.id,
       aws_api_gateway_method.findings_put.id,
       aws_api_gateway_method.findings_proxy_post.id,
+      aws_api_gateway_method.findings_proxy_get.id,
       aws_api_gateway_method.findings_proxy_options.id,
       aws_api_gateway_integration.findings_lambda_integration.id,
       aws_api_gateway_integration.findings_cors_integration.id,
       aws_api_gateway_integration.findings_put_lambda_integration.id,
       aws_api_gateway_integration.findings_proxy_post_lambda_integration.id,
+      aws_api_gateway_integration.findings_proxy_get_lambda_integration.id,
       aws_api_gateway_integration.findings_proxy_cors_integration.id,
     ]))
   }

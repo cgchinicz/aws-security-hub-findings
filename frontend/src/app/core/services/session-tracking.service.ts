@@ -176,8 +176,6 @@ export class SessionTrackingService {
    */
   getAnalystEmail(): string {
     try {
-      console.log('🔍 Attempting to get analyst email from stored tokens...');
-      
       const tokens = this.getStoredTokens();
       console.log('🔍 Tokens retrieved:', { 
         hasTokens: !!tokens,
@@ -186,10 +184,8 @@ export class SessionTrackingService {
       });
       
       if (!tokens?.id_token) {
-        console.warn('❌ No ID token available in stored tokens:', tokens);
         // Fallback to a default email for testing
         const fallbackEmail = 'analyst@company.com';
-        console.log('🔍 Using fallback email:', fallbackEmail);
         return fallbackEmail;
       }
 
