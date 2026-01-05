@@ -467,15 +467,14 @@ def lambda_handler(event, context):
                         finding_id_parts = path_parts[2:details_index]
                         finding_id = '/'.join(finding_id_parts)
                         
+                        # URL decode the finding ID
+                        import urllib.parse
+                        finding_id = urllib.parse.unquote(finding_id)
+                        
                         logger.info(f"🔍 FINDING LOOKUP: Looking up finding by ID: '{finding_id}'")
                         
                         # First try to get the finding directly by the provided ID
                         finding_result = processor.get_finding_by_id(finding_id)
-                        
-                        # If not found and the ID looks like a partial UUID, try to find it by searching
-                        if not finding_result.get('found') and not finding_id.startswith('arn:'):
-                            logger.info(f"🔍 FINDING LOOKUP: Direct lookup failed, trying to find by partial ID: '{finding_id}'")
-                            finding_result = processor.find_by_partial_id(finding_id)
                         
                         # Enrich with session data if found
                         if finding_result.get('found') and finding_result.get('finding'):

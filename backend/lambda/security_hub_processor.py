@@ -699,7 +699,7 @@ class SecurityHubProcessor:
         Get a specific finding by its ID from Security Hub.
         
         Args:
-            finding_id: The unique finding ID to search for
+            finding_id: The unique finding ID (complete ARN) to search for
             
         Returns:
             Dictionary containing the finding data or error information
@@ -707,7 +707,13 @@ class SecurityHubProcessor:
         try:
             logger.info(f"Fetching specific finding by ID: {finding_id}")
             
-            # Call Security Hub API to get the specific finding
+            # Ensure we're using the complete ARN format
+            if not finding_id.startswith('arn:aws:securityhub:'):
+                logger.warning(f"Finding ID does not appear to be a complete ARN: {finding_id}")
+                # Try to construct a search anyway, but this might fail
+            
+            # Call Security Hub API to get the specific finding using the Id filter
+            # This should work with the complete ARN
             response = self.security_hub.get_findings(
                 Filters={
                     'Id': [{'Value': finding_id, 'Comparison': 'EQUALS'}]
@@ -718,13 +724,13 @@ class SecurityHubProcessor:
             findings = response.get('Findings', [])
             
             if not findings:
-                logger.warning(f"Finding not found: {finding_id}")
+                logger.warning(f"Finding not found with direct ID lookup: {finding_id}")
                 return {
                     'finding': None,
                     'found': False,
                     'timestamp': datetime.utcnow().isoformat() + 'Z',
                     'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
-                    'message': f'Finding with ID {finding_id} not found'
+                    'message': f'Finding with ID {finding_id} not found. It may have been archived or deleted.'
                 }
             
             # Process the single finding
@@ -752,73 +758,6 @@ class SecurityHubProcessor:
             }
         except Exception as e:
             logger.error(f"Unexpected error fetching finding {finding_id}: {str(e)}")
-            return {
-                'finding': None,
-                'found': False,
-                'timestamp': datetime.utcnow().isoformat() + 'Z',
-                'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
-                'error': f'Internal error: {str(e)}'
-            }
-
-    def find_by_partial_id(self, partial_id: str) -> Dict[str, Any]:
-        """
-        Find a finding by partial ID (e.g., UUID part of the ARN).
-        This method searches for findings that contain the partial ID.
-        
-        Args:
-            partial_id: Partial finding ID to search for
-            
-        Returns:
-            Dictionary containing the finding data or error information
-        """
-        try:
-            logger.info(f"Searching for finding by partial ID: {partial_id}")
-            
-            # Get recent findings and search for one that contains the partial ID
-            response = self.security_hub.get_findings(
-                MaxResults=100  # Search through recent findings
-            )
-            
-            findings = response.get('Findings', [])
-            logger.info(f"Searching through {len(findings)} findings for partial ID: {partial_id}")
-            
-            # Look for a finding whose ID contains the partial ID
-            for finding in findings:
-                finding_id = finding.get('Id', '')
-                if partial_id in finding_id:
-                    logger.info(f"Found matching finding: {finding_id}")
-                    
-                    # Process the single finding
-                    processed_finding = self._process_single_finding(finding)
-                    
-                    return {
-                        'finding': processed_finding,
-                        'found': True,
-                        'timestamp': datetime.utcnow().isoformat() + 'Z',
-                        'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
-                    }
-            
-            logger.warning(f"No finding found containing partial ID: {partial_id}")
-            return {
-                'finding': None,
-                'found': False,
-                'timestamp': datetime.utcnow().isoformat() + 'Z',
-                'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
-                'message': f'No finding found containing partial ID: {partial_id}'
-            }
-            
-        except ClientError as e:
-            error_message = self._extract_error_message(e)
-            logger.error(f"Security Hub API error searching for partial ID {partial_id}: {error_message}")
-            return {
-                'finding': None,
-                'found': False,
-                'timestamp': datetime.utcnow().isoformat() + 'Z',
-                'requestId': f"req-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}",
-                'error': f'Security Hub API error: {error_message}'
-            }
-        except Exception as e:
-            logger.error(f"Unexpected error searching for partial ID {partial_id}: {str(e)}")
             return {
                 'finding': None,
                 'found': False,
