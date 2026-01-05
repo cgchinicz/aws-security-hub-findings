@@ -1,0 +1,37 @@
+
+1. CORS Explanation in Context of This Application
+What is CORS?
+CORS (Cross-Origin Resource Sharing) is a security mechanism that browsers use to control which web pages can
+make requests to which servers. It prevents malicious websites from making unauthorized requests to other 
+domains.
+
+In Your Application Context - The Problem:
+
+Your frontend runs on: https://aws.sechub.findings.chinicz.com
+Your API Gateway runs on: https://rshuboi4oh.execute-api.us-east-1.amazonaws.com
+These are different origins (different domains)
+Browsers block cross-origin requests by default
+
+API Gateway CORS Structure:
+/findings Resource (Main Findings Operations):
+GET /findings - Retrieve findings list
+PUT /findings - Update workflow status
+OPTIONS /findings - CORS preflight for the above methods
+/findings/{proxy+} Resource (Session Tracking):
+GET /findings/{proxy+} - Session status checks (e.g., /findings/arn:aws:.../session/status)
+POST /findings/{proxy+} - Session start/end (e.g., /findings/arn:aws:.../session/start)
+OPTIONS /findings/{proxy+} - CORS preflight for session endpoints
+
+How CORS Works Here:
+Browser makes request → Frontend tries to call API Gateway
+Preflight check → Browser sends OPTIONS request first (for non-simple requests)
+API Gateway responds → Returns CORS headers saying "this origin is allowed"
+Actual request → Browser allows the real GET/POST/PUT request
+Response includes CORS headers → API Gateway includes headers in all responses
+
+CORS Headers Used:
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Headers: Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token
+Access-Control-Allow-Methods: GET,PUT,POST,OPTIONS
+
+The OPTIONS methods are crucial - they handle preflight requests that browsers send before making actual API calls.
