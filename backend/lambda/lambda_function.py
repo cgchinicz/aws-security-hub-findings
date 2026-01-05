@@ -449,6 +449,104 @@ def lambda_handler(event, context):
                     })
                 }
         
+        elif http_method == 'GET' and path.startswith('/findings/') and path.endswith('/details'):
+            # Handle specific finding lookup by ID
+            try:
+                # Extract finding ID from path: /findings/{id}/details
+                path_parts = path.split('/')
+                if len(path_parts) >= 4:
+                    # Find the /details part and reconstruct the finding ID
+                    details_index = -1
+                    for i, part in enumerate(path_parts):
+                        if part == 'details':
+                            details_index = i
+                            break
+                    
+                    if details_index > 2:
+                        # Reconstruct the finding ID from parts between /findings/ and /details
+                        finding_id_parts = path_parts[2:details_index]
+                        finding_id = '/'.join(finding_id_parts)
+                        
+                        logger.info(f"🔍 FINDING LOOKUP: Looking up finding by ID: '{finding_id}'")
+                        
+                        # First try to get the finding directly by the provided ID
+                        finding_result = processor.get_finding_by_id(finding_id)
+                        
+                        # If not found and the ID looks like a partial UUID, try to find it by searching
+                        if not finding_result.get('found') and not finding_id.startswith('arn:'):
+                            logger.info(f"🔍 FINDING LOOKUP: Direct lookup failed, trying to find by partial ID: '{finding_id}'")
+                            finding_result = processor.find_by_partial_id(finding_id)
+                        
+                        # Enrich with session data if found
+                        if finding_result.get('found') and finding_result.get('finding'):
+                            try:
+                                # Create a mock findings response to use existing enrichment logic
+                                mock_response = {
+                                    'findings': [finding_result['finding']],
+                                    'count': 1,
+                                    'timestamp': finding_result['timestamp'],
+                                    'requestId': finding_result['requestId']
+                                }
+                                
+                                enriched_response = processor.enrich_findings_with_sessions(mock_response, workflow_tracker)
+                                
+                                # Return the enriched single finding
+                                return {
+                                    'statusCode': 200,
+                                    'headers': get_cors_headers(),
+                                    'body': json.dumps({
+                                        'finding': enriched_response['findings'][0] if enriched_response['findings'] else None,
+                                        'found': True,
+                                        'timestamp': enriched_response['timestamp'],
+                                        'requestId': enriched_response['requestId']
+                                    }, default=str)
+                                }
+                            except Exception as e:
+                                logger.warning(f"Failed to enrich finding with session data: {str(e)}")
+                                # Return finding without session data
+                                return {
+                                    'statusCode': 200,
+                                    'headers': get_cors_headers(),
+                                    'body': json.dumps(finding_result, default=str)
+                                }
+                        else:
+                            # Finding not found
+                            return {
+                                'statusCode': 404,
+                                'headers': get_cors_headers(),
+                                'body': json.dumps(finding_result, default=str)
+                            }
+                    else:
+                        logger.error(f"Could not find details in path: {path}")
+                        return {
+                            'statusCode': 400,
+                            'headers': get_cors_headers(),
+                            'body': json.dumps({
+                                'error': 'Bad Request',
+                                'message': 'Invalid path format - could not locate details'
+                            })
+                        }
+                else:
+                    return {
+                        'statusCode': 400,
+                        'headers': get_cors_headers(),
+                        'body': json.dumps({
+                            'error': 'Bad Request',
+                            'message': 'Invalid path format'
+                        })
+                    }
+                    
+            except Exception as e:
+                logger.error(f"Error looking up finding: {str(e)}")
+                return {
+                    'statusCode': 500,
+                    'headers': get_cors_headers(),
+                    'body': json.dumps({
+                        'error': 'Internal Server Error',
+                        'message': 'Failed to lookup finding'
+                    })
+                }
+        
         elif http_method == 'PUT' and path == '/findings':
             # Handle workflow status update via PUT to /findings with findingId in body
             try:

@@ -238,56 +238,31 @@ class WorkflowTracker:
         """
         Extract finding ID from a Security Hub finding ARN.
         
+        IMPORTANT: This method now returns the COMPLETE finding ARN as the finding ID
+        to ensure we can properly retrieve findings from Security Hub API.
+        
         Args:
             finding_arn: Complete Security Hub finding ARN
             
         Returns:
-            Extracted finding ID
+            Complete finding ARN (used as finding ID for storage)
             
         Raises:
-            ValueError: If ARN format is invalid or finding ID cannot be extracted
+            ValueError: If ARN format is invalid
         """
         if not finding_arn or not isinstance(finding_arn, str):
             raise ValueError("finding_arn is required and must be a string")
         
         try:
-            logger.debug(f"Extracting finding ID from ARN: {finding_arn}")
+            logger.debug(f"Processing finding ARN: {finding_arn}")
             
-            # Handle different ARN formats
+            # If it's already a complete ARN, return it as-is
             if finding_arn.startswith('arn:aws:securityhub:'):
-                # Format 1: arn:aws:securityhub:region:account:security-control/control-id/finding/finding-id
-                if '/finding/' in finding_arn:
-                    finding_id = finding_arn.split('/finding/')[-1]
-                    if finding_id:
-                        logger.debug(f"Extracted finding ID: {finding_id}")
-                        return finding_id
-                
-                # Format 2: arn:aws:securityhub:region:account:subscription/product/finding-id
-                if '/subscription/' in finding_arn:
-                    parts = finding_arn.split('/')
-                    if len(parts) >= 3:
-                        finding_id = parts[-1]  # Last part should be finding ID
-                        if finding_id:
-                            logger.debug(f"Extracted finding ID from subscription: {finding_id}")
-                            return finding_id
-                
-                # Format 3: Direct finding ID in ARN path
-                # Extract UUID-like pattern from the end of ARN
-                uuid_pattern = r'([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}[a-f0-9]*)'
-                match = re.search(uuid_pattern, finding_arn, re.IGNORECASE)
-                if match:
-                    finding_id = match.group(1)
-                    logger.debug(f"Extracted finding ID using UUID pattern: {finding_id}")
-                    return finding_id
-                
-                # Format 4: Extract last segment after final slash
-                if '/' in finding_arn:
-                    finding_id = finding_arn.split('/')[-1]
-                    if finding_id and len(finding_id) > 10:  # Reasonable minimum length
-                        logger.debug(f"Extracted finding ID from last segment: {finding_id}")
-                        return finding_id
+                logger.debug(f"Using complete ARN as finding ID: {finding_arn}")
+                return finding_arn
             
             # If it's already a finding ID (not a full ARN), return as-is
+            # This handles cases where partial IDs are passed in
             if not finding_arn.startswith('arn:'):
                 # Validate it looks like a reasonable finding ID
                 # Accept if it has dashes, underscores, or is reasonably long
@@ -295,11 +270,11 @@ class WorkflowTracker:
                     logger.debug(f"Using provided string as finding ID: {finding_arn}")
                     return finding_arn
             
-            raise ValueError(f"Could not extract finding ID from ARN: {finding_arn}")
+            raise ValueError(f"Invalid finding ARN format: {finding_arn}")
             
         except Exception as e:
-            logger.error(f"Error extracting finding ID from ARN {finding_arn}: {str(e)}")
-            raise ValueError(f"Invalid ARN format or unable to extract finding ID: {str(e)}")
+            logger.error(f"Error processing finding ARN {finding_arn}: {str(e)}")
+            raise ValueError(f"Invalid ARN format: {str(e)}")
     
     def ensure_audit_trail_preservation(self, finding_id: str, resolver_email: str, timestamp: str) -> None:
         """

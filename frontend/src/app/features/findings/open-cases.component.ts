@@ -1,5 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
 import { MatTableModule } from '@angular/material/table';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,6 +19,7 @@ import { Observable } from 'rxjs';
   standalone: true,
   imports: [
     CommonModule,
+    RouterModule,
     MatTableModule,
     MatCardModule,
     MatButtonModule,
@@ -58,14 +60,22 @@ import { Observable } from 'rxjs';
             <table mat-table [dataSource]="(cases$ | async) || []" class="aws-data-table" matSort>
               
               <!-- Dynamic columns based on DynamoDB structure -->
-              <ng-container *ngFor="let column of displayedColumns" [matColumnDef]="column">
+              <ng-container *ngFor="let column of displayedColumns; let i = index" [matColumnDef]="column">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header>
                   {{ formatColumnHeader(column) }}
                 </th>
                 <td mat-cell *matCellDef="let record" class="data-cell">
-                  <div class="cell-content">
+                  <!-- Make first column (finding_id) clickable -->
+                  <a *ngIf="i === 0; else normalCell" 
+                     [routerLink]="['/findings', record[column]]"
+                     style="color: #0073bb; text-decoration: underline; cursor: pointer; font-weight: bold;">
                     {{ formatCellValue(record[column]) }}
-                  </div>
+                  </a>
+                  <ng-template #normalCell>
+                    <div class="cell-content">
+                      {{ formatCellValue(record[column]) }}
+                    </div>
+                  </ng-template>
                 </td>
               </ng-container>
 
@@ -223,6 +233,33 @@ import { Observable } from 'rxjs';
       line-height: 1.4;
     }
 
+    .clickable-finding-id {
+      cursor: pointer !important;
+      color: #0073bb !important;
+      text-decoration: underline !important;
+      transition: all 0.2s ease;
+      font-weight: 600 !important;
+      background-color: #e6f3ff !important;
+      padding: 4px 8px !important;
+      border-radius: 4px !important;
+      border: 2px solid #0073bb !important;
+    }
+
+    .clickable-finding-id:hover {
+      color: white !important;
+      background-color: #0073bb !important;
+      transform: scale(1.05);
+    }
+
+    .debug-column {
+      border: 1px solid transparent;
+    }
+
+    .debug-column[data-column="finding_id"] {
+      border: 2px solid red !important;
+      background-color: yellow !important;
+    }
+
     .loading-container {
       display: flex;
       flex-direction: column;
@@ -347,6 +384,13 @@ export class OpenCasesComponent implements OnInit, OnDestroy {
           Object.keys(record).forEach(key => allKeys.add(key));
         });
         this.displayedColumns = Array.from(allKeys).sort();
+        
+        // Debug: Log the columns and check for finding_id
+        console.log('🔍 DEBUG: Available columns:', this.displayedColumns);
+        console.log('🔍 DEBUG: Has finding_id column:', this.displayedColumns.includes('finding_id'));
+        console.log('🔍 DEBUG: Sample record:', cases[0]);
+        console.log('🔍 DEBUG: Finding ID columns detected:', 
+          this.displayedColumns.filter(col => this.isFindingIdColumn(col)));
       }
     });
 
@@ -371,6 +415,34 @@ export class OpenCasesComponent implements OnInit, OnDestroy {
 
   navigateBack(): void {
     this.router.navigate(['/findings']);
+  }
+
+  navigateToFinding(findingId: string): void {
+    console.log('🔍 DEBUG: Navigate called with:', findingId);
+    
+    // Show alert for debugging
+    alert(`Clicked Finding ID: ${findingId}\nWill navigate to: /findings/${findingId}`);
+    
+    if (findingId && findingId.trim()) {
+      console.log('🔍 DEBUG: Navigating to /findings/' + findingId);
+      // Navigate to the finding detail page
+      this.router.navigate(['/findings', findingId]);
+    } else {
+      console.log('🔍 DEBUG: Invalid finding ID:', findingId);
+    }
+  }
+
+  testClick(): void {
+    alert('Test button clicked! This means the new version is loaded.');
+    console.log('🔍 DEBUG: Test button clicked');
+  }
+
+  isFindingIdColumn(column: string): boolean {
+    // Check for various possible finding ID column names
+    const findingIdColumns = ['finding_id', 'findingId', 'Finding_Id', 'FINDING_ID'];
+    const isMatch = findingIdColumns.includes(column);
+    console.log(`🔍 DEBUG: Checking column "${column}" - is finding ID: ${isMatch}`);
+    return isMatch;
   }
 
   formatColumnHeader(column: string): string {

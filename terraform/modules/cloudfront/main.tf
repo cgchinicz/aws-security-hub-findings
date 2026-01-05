@@ -60,6 +60,27 @@ resource "aws_cloudfront_distribution" "app_distribution" {
     compress               = true
   }
 
+  # Cache behavior for JavaScript files (short caching for development)
+  ordered_cache_behavior {
+    path_pattern     = "/security-hub-findings-app/*.js"
+    allowed_methods  = ["GET", "HEAD", "OPTIONS"]
+    cached_methods   = ["GET", "HEAD"]
+    target_origin_id = local.s3_origin_id
+
+    forwarded_values {
+      query_string = false
+      cookies {
+        forward = "none"
+      }
+    }
+
+    viewer_protocol_policy = "redirect-to-https"
+    min_ttl                = 0
+    default_ttl            = 300  # 5 minutes
+    max_ttl                = 300
+    compress               = true
+  }
+
   # Cache behavior for static assets (long caching)
   ordered_cache_behavior {
     path_pattern     = "/static/*"

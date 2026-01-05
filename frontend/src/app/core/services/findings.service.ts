@@ -252,17 +252,28 @@ export class FindingsService {
         observer.next(finding);
         observer.complete();
       } else {
-        // If not found in current findings, fetch all and search
-        this.getFindings({ maxResults: 200 }).subscribe({
-          next: (response) => {
-            const foundFinding = response.findings.find(f => f.Id === id);
-            observer.next(foundFinding);
-            observer.complete();
-          },
-          error: (error) => {
-            observer.error(error);
-          }
-        });
+        // If not found in current findings, fetch from backend by specific ID
+        this.http.get<any>(`${environment.apiUrl}/findings/${encodeURIComponent(id)}/details`)
+          .pipe(
+            catchError(error => {
+              console.error('Error fetching finding by ID:', error);
+              this.errorSubject.next(this.getErrorMessage(error));
+              throw error;
+            })
+          )
+          .subscribe({
+            next: (response) => {
+              if (response.found && response.finding) {
+                observer.next(response.finding);
+              } else {
+                observer.next(undefined);
+              }
+              observer.complete();
+            },
+            error: (error) => {
+              observer.error(error);
+            }
+          });
       }
     });
   }
