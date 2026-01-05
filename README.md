@@ -285,7 +285,26 @@ sequenceDiagram
 
 ### Session Tracking Endpoints
 
-The application includes new API endpoints for managing analyst session tracking:
+The application includes comprehensive API endpoints for managing analyst session tracking:
+
+#### Check Session Status
+```http
+GET /findings/{findingId}/session/status
+Authorization: Bearer {jwt-id-token}
+```
+
+**Response:**
+```json
+{
+  "hasActiveSession": true,
+  "sessionExists": true,
+  "openerEmail": "claudio@chinicz.com",
+  "openTimestamp": "2026-01-04T12:59:02.537Z",
+  "resolverEmail": "",
+  "resolutionTimestamp": "",
+  "findingId": "extracted-finding-id"
+}
+```
 
 #### Start Session Tracking
 ```http
@@ -329,6 +348,28 @@ Content-Type: application/json
   "message": "Session ended successfully"
 }
 ```
+
+#### CORS Architecture in API Gateway
+
+#### `/findings` Resource (Main Findings Operations):
+1. **GET** `/findings` - Retrieve findings list with session data
+2. **PUT** `/findings` - Update workflow status and end sessions  
+3. **OPTIONS** `/findings` - CORS preflight for the above methods
+
+#### `/findings/{proxy+}` Resource (Session Tracking):
+1. **GET** `/findings/{proxy+}` - Session status checks (e.g., `/findings/arn:aws:.../session/status`)
+2. **POST** `/findings/{proxy+}` - Session start/end (e.g., `/findings/arn:aws:.../session/start`)
+3. **OPTIONS** `/findings/{proxy+}` - CORS preflight for session endpoints
+
+#### CORS Headers Configuration:
+```
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Headers: Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,Accept,Origin,Referer
+Access-Control-Allow-Methods: GET,PUT,POST,OPTIONS,DELETE
+Access-Control-Allow-Credentials: false
+```
+
+The **OPTIONS** methods handle browser preflight requests that occur before actual API calls, ensuring proper cross-origin access from the frontend domain to the API Gateway domain.
 
 #### Enhanced Findings Endpoint
 The existing `/findings` endpoint now includes session information:
@@ -585,6 +626,55 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 - 🚨 Error tracking and alerting capabilities
 
 ## 📋 Changelog
+
+### Version 2.2.0 (January 2025) - Session Tracking & Console Error Fixes
+
+#### 🔄 Real-time Session Tracking System
+- **Analyst Session Management**: Track which analysts are currently reviewing specific findings
+  - Automatic session start when opening finding details
+  - Session end tracking when changing finding status to RESOLVED/SUPPRESSED
+  - Real-time session display with visual indicators (red email text)
+
+- **Duplicate Work Prevention**: Prevent multiple analysts from working on same critical/high findings
+  - Visual indicators show active sessions in findings list
+  - Complete audit trail for accountability and compliance
+  - Automatic session cleanup with TTL for data management
+
+- **Enhanced API Endpoints**: New session tracking functionality
+  - `GET /findings/{id}/session/status` - Check session status for a finding
+  - `POST /findings/{id}/session/start` - Start analyst session tracking
+  - `POST /findings/{id}/session/end` - End session with resolution data
+  - Enhanced `GET /findings` - Now includes active session information
+  - Backward compatibility maintained for existing functionality
+
+#### 🗄️ Infrastructure Enhancements
+- **DynamoDB Workflow Tracker**: New table for session audit trail
+  - Primary key on `finding_id` for efficient lookups
+  - Global Secondary Indexes for analyst queries
+  - TTL enabled for automatic data cleanup
+  - Integrated with existing Terraform infrastructure
+
+- **API Gateway CORS Improvements**: Enhanced cross-origin support
+  - Added GET method to `/findings/{proxy+}` for session status checks
+  - Comprehensive CORS headers for all session tracking endpoints
+  - Proper OPTIONS preflight handling for all endpoints
+
+#### 🔧 Console Error Fixes & Improvements
+- **Reduced Console Noise**: Cleaned up verbose logging in session tracking
+  - Removed excessive debug logging (🔍 emojis and verbose token logs)
+  - Silent handling of expected 404 errors (no session exists)
+  - Only log unexpected errors, not normal flow scenarios
+
+- **CORS Error Resolution**: Fixed cross-origin request blocking
+  - Added missing GET method for session status endpoint
+  - Proper CORS preflight handling for all session endpoints
+  - Eliminated "Access-Control-Allow-Origin header is present" errors
+
+#### 🔒 Security & Reliability
+- **Graceful Error Handling**: Session tracking failures don't affect core functionality
+  - Findings display continues even if session tracking is unavailable
+  - Comprehensive error logging and monitoring
+  - Proper JWT token validation for all session endpoints
 
 ### Version 2.1.0 (January 2025)
 
