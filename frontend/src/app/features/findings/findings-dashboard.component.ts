@@ -121,6 +121,30 @@ import { map } from 'rxjs/operators';
           </mat-expansion-panel>
         </div>
 
+        <!-- Severity Summary Table -->
+        <div class="severity-summary-card aws-info-card">
+          <h3 class="summary-title">
+            <mat-icon>assessment</mat-icon>
+            Findings by Severity
+          </h3>
+          <div class="severity-summary-table">
+            <div class="severity-row" 
+                 *ngFor="let severity of availableSeverities" 
+                 [class]="'severity-row-' + severity.toLowerCase()"
+                 (click)="filterBySeverity(severity)"
+                 matTooltip="Click to filter by {{ severity }} severity">
+              <div class="severity-label">
+                <span class="severity-badge" [class]="'severity-badge-' + severity.toLowerCase()">
+                  {{ severity }}
+                </span>
+              </div>
+              <div class="severity-count">
+                <strong>{{ getSeverityCount(severity) | async }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Results Summary -->
         <div class="results-summary">
           <div class="summary-stats">
@@ -452,6 +476,110 @@ import { map } from 'rxjs/operators';
       border-top: 1px solid var(--aws-border-light);
     }
 
+    .severity-summary-card {
+      margin-bottom: var(--spacing-md);
+    }
+
+    .summary-title {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+      margin: 0 0 var(--spacing-md) 0;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--aws-text-primary);
+    }
+
+    .severity-summary-table {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--spacing-sm);
+    }
+
+    .severity-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--spacing-md);
+      background-color: var(--aws-surface);
+      border: 1px solid var(--aws-border);
+      border-radius: var(--border-radius-md);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .severity-row:hover {
+      background-color: var(--aws-hover);
+      border-color: var(--aws-accent);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .severity-row-critical {
+      border-left: 4px solid #d13212;
+    }
+
+    .severity-row-high {
+      border-left: 4px solid #ff9900;
+    }
+
+    .severity-row-medium {
+      border-left: 4px solid #ffb84d;
+    }
+
+    .severity-row-low {
+      border-left: 4px solid #1d8102;
+    }
+
+    .severity-row-informational {
+      border-left: 4px solid #0073bb;
+    }
+
+    .severity-label {
+      display: flex;
+      align-items: center;
+    }
+
+    .severity-badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .severity-badge-critical {
+      background-color: #d13212;
+      color: white;
+    }
+
+    .severity-badge-high {
+      background-color: #ff9900;
+      color: white;
+    }
+
+    .severity-badge-medium {
+      background-color: #ffb84d;
+      color: #000;
+    }
+
+    .severity-badge-low {
+      background-color: #1d8102;
+      color: white;
+    }
+
+    .severity-badge-informational {
+      background-color: #0073bb;
+      color: white;
+    }
+
+    .severity-count {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--aws-text-primary);
+    }
+
     .results-summary {
       display: flex;
       justify-content: space-between;
@@ -710,6 +838,10 @@ import { map } from 'rxjs/operators';
         gap: var(--spacing-sm);
         align-items: flex-start;
       }
+
+      .severity-summary-table {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
     }
 
     @media (max-width: 768px) {
@@ -742,6 +874,14 @@ import { map } from 'rxjs/operators';
 
       .bulk-actions {
         justify-content: center;
+      }
+
+      .severity-summary-table {
+        grid-template-columns: 1fr;
+      }
+
+      .severity-row {
+        padding: var(--spacing-sm);
       }
     }
   `]
@@ -1082,5 +1222,40 @@ export class FindingsDashboardComponent implements OnInit, OnDestroy {
       console.error('Error formatting session time:', error);
       return 'Unknown';
     }
+  }
+
+  /**
+   * Get count of findings for a specific severity
+   */
+  getSeverityCount(severity: string): Observable<number> {
+    return this.findings$.pipe(
+      map(findings => {
+        if (!findings) return 0;
+        return findings.filter(finding => 
+          finding.Severity?.Label?.toUpperCase() === severity.toUpperCase()
+        ).length;
+      })
+    );
+  }
+
+  /**
+   * Filter findings by clicking on severity in summary table
+   */
+  filterBySeverity(severity: string): void {
+    // Clear all severity filters first, then select only the clicked severity
+    this.selectedSeverities = new Set([severity]);
+    // Keep all status filters active to show all statuses for this severity
+    this.selectedStatuses = new Set(this.availableStatuses);
+    
+    // Update the filter observables
+    this.severityFilter$.next(this.selectedSeverities);
+    this.statusFilter$.next(this.selectedStatuses);
+    
+    // Show a snackbar to indicate the filter was applied
+    this.snackBar.open(
+      `Filtered to show ${severity} severity findings (all statuses)`,
+      'Close',
+      { duration: 3000, panelClass: ['info-snackbar'] }
+    );
   }
 }
