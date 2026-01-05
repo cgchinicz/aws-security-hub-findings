@@ -434,3 +434,36 @@ class WorkflowTracker:
         except Exception as e:
             logger.error(f"Unexpected error deleting session for finding {finding_id}: {str(e)}")
             raise
+
+    def get_all_records(self) -> List[Dict[str, Any]]:
+        """
+        Retrieve all records from the DynamoDB table.
+        
+        Returns:
+            List of all records in the table
+            
+        Raises:
+            ClientError: If DynamoDB operation fails
+        """
+        try:
+            logger.info(f"Scanning all records from table {self.table_name}")
+            
+            # Use scan to get all records
+            response = self.table.scan()
+            items = response.get('Items', [])
+            
+            # Handle pagination if there are more items
+            while 'LastEvaluatedKey' in response:
+                logger.info("Continuing scan for more records...")
+                response = self.table.scan(ExclusiveStartKey=response['LastEvaluatedKey'])
+                items.extend(response.get('Items', []))
+            
+            logger.info(f"Successfully retrieved {len(items)} records from table {self.table_name}")
+            return items
+            
+        except ClientError as e:
+            logger.error(f"DynamoDB error scanning table {self.table_name}: {str(e)}")
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error scanning table {self.table_name}: {str(e)}")
+            raise

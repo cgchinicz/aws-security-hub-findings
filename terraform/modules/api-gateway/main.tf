@@ -27,6 +27,13 @@ resource "aws_api_gateway_resource" "findings_proxy_resource" {
   path_part   = "{proxy+}"
 }
 
+# API Gateway Resource for /open-cases
+resource "aws_api_gateway_resource" "open_cases_resource" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  parent_id   = aws_api_gateway_rest_api.security_hub_api.root_resource_id
+  path_part   = "open-cases"
+}
+
 
 
 
@@ -113,6 +120,23 @@ resource "aws_api_gateway_method" "findings_proxy_options" {
   }
 }
 
+# GET method for /open-cases
+resource "aws_api_gateway_method" "open_cases_get" {
+  rest_api_id   = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id   = aws_api_gateway_resource.open_cases_resource.id
+  http_method   = "GET"
+  authorization = "COGNITO_USER_POOLS"
+  authorizer_id = aws_api_gateway_authorizer.cognito_authorizer.id
+}
+
+# OPTIONS method for /open-cases (CORS)
+resource "aws_api_gateway_method" "open_cases_options" {
+  rest_api_id   = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id   = aws_api_gateway_resource.open_cases_resource.id
+  http_method   = "OPTIONS"
+  authorization = "NONE"
+}
+
 
 
 
@@ -180,6 +204,31 @@ resource "aws_api_gateway_integration" "findings_proxy_cors_integration" {
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
   resource_id = aws_api_gateway_resource.findings_proxy_resource.id
   http_method = aws_api_gateway_method.findings_proxy_options.http_method
+
+  type = "MOCK"
+  request_templates = {
+    "application/json" = jsonencode({
+      statusCode = 200
+    })
+  }
+}
+
+# Lambda integration for GET method on /open-cases
+resource "aws_api_gateway_integration" "open_cases_lambda_integration" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.open_cases_resource.id
+  http_method = aws_api_gateway_method.open_cases_get.http_method
+
+  integration_http_method = "POST"
+  type                   = "AWS_PROXY"
+  uri                    = var.lambda_function_invoke_arn
+}
+
+# CORS integration for OPTIONS method on /open-cases
+resource "aws_api_gateway_integration" "open_cases_cors_integration" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.open_cases_resource.id
+  http_method = aws_api_gateway_method.open_cases_options.http_method
 
   type = "MOCK"
   request_templates = {
@@ -277,6 +326,34 @@ resource "aws_api_gateway_method_response" "findings_proxy_options_response" {
   }
 }
 
+# Method response for GET on /open-cases
+resource "aws_api_gateway_method_response" "open_cases_get_response" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.open_cases_resource.id
+  http_method = aws_api_gateway_method.open_cases_get.http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+  }
+}
+
+# Method response for OPTIONS on /open-cases (CORS)
+resource "aws_api_gateway_method_response" "open_cases_options_response" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.open_cases_resource.id
+  http_method = aws_api_gateway_method.open_cases_options.http_method
+  status_code = "200"
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+  }
+}
+
 # Integration response for OPTIONS (CORS)
 resource "aws_api_gateway_integration_response" "findings_cors_integration_response" {
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
@@ -309,6 +386,22 @@ resource "aws_api_gateway_integration_response" "findings_proxy_cors_integration
   depends_on = [aws_api_gateway_integration.findings_proxy_cors_integration]
 }
 
+# Integration response for OPTIONS on /open-cases (CORS)
+resource "aws_api_gateway_integration_response" "open_cases_cors_integration_response" {
+  rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
+  resource_id = aws_api_gateway_resource.open_cases_resource.id
+  http_method = aws_api_gateway_method.open_cases_options.http_method
+  status_code = aws_api_gateway_method_response.open_cases_options_response.status_code
+
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+    "method.response.header.Access-Control-Allow-Methods" = "'GET,OPTIONS'"
+  }
+
+  depends_on = [aws_api_gateway_integration.open_cases_cors_integration]
+}
+
 
 
 
@@ -335,12 +428,16 @@ resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
     aws_api_gateway_method.findings_proxy_post,
     aws_api_gateway_method.findings_proxy_get,
     aws_api_gateway_method.findings_proxy_options,
+    aws_api_gateway_method.open_cases_get,
+    aws_api_gateway_method.open_cases_options,
     aws_api_gateway_integration.findings_lambda_integration,
     aws_api_gateway_integration.findings_cors_integration,
     aws_api_gateway_integration.findings_put_lambda_integration,
     aws_api_gateway_integration.findings_proxy_post_lambda_integration,
     aws_api_gateway_integration.findings_proxy_get_lambda_integration,
     aws_api_gateway_integration.findings_proxy_cors_integration,
+    aws_api_gateway_integration.open_cases_lambda_integration,
+    aws_api_gateway_integration.open_cases_cors_integration,
   ]
 
   rest_api_id = aws_api_gateway_rest_api.security_hub_api.id
@@ -349,18 +446,23 @@ resource "aws_api_gateway_deployment" "security_hub_api_deployment" {
     redeployment = sha1(jsonencode([
       aws_api_gateway_resource.findings_resource.id,
       aws_api_gateway_resource.findings_proxy_resource.id,
+      aws_api_gateway_resource.open_cases_resource.id,
       aws_api_gateway_method.findings_get.id,
       aws_api_gateway_method.findings_options.id,
       aws_api_gateway_method.findings_put.id,
       aws_api_gateway_method.findings_proxy_post.id,
       aws_api_gateway_method.findings_proxy_get.id,
       aws_api_gateway_method.findings_proxy_options.id,
+      aws_api_gateway_method.open_cases_get.id,
+      aws_api_gateway_method.open_cases_options.id,
       aws_api_gateway_integration.findings_lambda_integration.id,
       aws_api_gateway_integration.findings_cors_integration.id,
       aws_api_gateway_integration.findings_put_lambda_integration.id,
       aws_api_gateway_integration.findings_proxy_post_lambda_integration.id,
       aws_api_gateway_integration.findings_proxy_get_lambda_integration.id,
       aws_api_gateway_integration.findings_proxy_cors_integration.id,
+      aws_api_gateway_integration.open_cases_lambda_integration.id,
+      aws_api_gateway_integration.open_cases_cors_integration.id,
     ]))
   }
 

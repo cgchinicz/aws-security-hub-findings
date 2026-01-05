@@ -411,6 +411,44 @@ def lambda_handler(event, context):
                     'body': json.dumps(findings, default=str)
                 }
         
+        elif http_method == 'GET' and path == '/open-cases':
+            # Handle open cases endpoint - return all DynamoDB records
+            try:
+                logger.info("🔍 OPEN CASES: Fetching all records from DynamoDB")
+                
+                # Get all records from the workflow tracker table
+                all_records = workflow_tracker.get_all_records()
+                
+                logger.info(f"🔍 OPEN CASES: Retrieved {len(all_records)} records from DynamoDB")
+                
+                # Generate timestamp using the same format as SecurityHubProcessor
+                from datetime import datetime
+                current_timestamp = datetime.utcnow().isoformat() + 'Z'
+                
+                response_data = {
+                    'cases': all_records,
+                    'count': len(all_records),
+                    'timestamp': current_timestamp,
+                    'requestId': context.aws_request_id if context else 'unknown'
+                }
+                
+                return {
+                    'statusCode': 200,
+                    'headers': get_cors_headers(),
+                    'body': json.dumps(response_data, default=str)
+                }
+                
+            except Exception as e:
+                logger.error(f"Error fetching open cases: {str(e)}")
+                return {
+                    'statusCode': 500,
+                    'headers': get_cors_headers(),
+                    'body': json.dumps({
+                        'error': 'Internal Server Error',
+                        'message': f'Failed to fetch open cases: {str(e)}'
+                    })
+                }
+        
         elif http_method == 'PUT' and path == '/findings':
             # Handle workflow status update via PUT to /findings with findingId in body
             try:

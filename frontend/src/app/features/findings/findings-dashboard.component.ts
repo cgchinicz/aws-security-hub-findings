@@ -51,6 +51,10 @@ import { map } from 'rxjs/operators';
             <p class="subtitle">Real-time security findings from AWS Security Hub</p>
           </div>
           <div class="header-actions">
+            <button mat-raised-button class="aws-button primary" (click)="navigateToOpenCases()">
+              <mat-icon>folder_open</mat-icon>
+              Open Cases
+            </button>
             <button mat-raised-button class="aws-button secondary" (click)="refreshFindings()" [disabled]="loading$ | async">
               <mat-icon>refresh</mat-icon>
               Refresh
@@ -1257,5 +1261,12 @@ export class FindingsDashboardComponent implements OnInit, OnDestroy {
       'Close',
       { duration: 3000, panelClass: ['info-snackbar'] }
     );
+  }
+
+  /**
+   * Navigate to Open Cases page
+   */
+  navigateToOpenCases(): void {
+    this.router.navigate(['/open-cases']);
   }
 }

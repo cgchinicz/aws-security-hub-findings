@@ -26,6 +26,11 @@ export const routes: Routes = [
     canActivate: [AuthGuard]
   },
   {
+    path: 'open-cases',
+    loadComponent: () => import('./features/findings/open-cases.component').then(m => m.OpenCasesComponent),
+    canActivate: [AuthGuard]
+  },
+  {
     path: '**',
     redirectTo: '/findings'
   }
