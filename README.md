@@ -51,13 +51,13 @@ A comprehensive web interface for SOC agents to view AWS Security Hub findings w
 ## 📁 Project Structure
 
 ```
-├── frontend/                    # Angular 17 application
+├── frontend/                    # Angular 19 application
 │   ├── src/app/
-│   │   ├── core/               # Core services (auth, findings)
-│   │   │   └── services/       # Authentication & API services
+│   │   ├── core/               # Core services (auth, findings, open-cases)
+│   │   │   └── services/       # Authentication, API & session services
 │   │   ├── features/           # Feature modules (auth, findings)
 │   │   │   ├── auth/          # Login, callback components
-│   │   │   └── findings/      # Dashboard, detail components
+│   │   │   └── findings/      # Dashboard, detail, open-cases components
 │   │   └── shared/            # Shared components & utilities
 │   └── src/environments/      # Environment configurations
 ├── backend/
@@ -555,6 +555,31 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 
 ## 🌟 Features
 
+### 🆕 Version 2.3 Features
+
+#### **Open Cases Dashboard**
+- 📋 **Dedicated Open Cases Page** - Centralized view of all findings currently being reviewed by analysts
+- 🔍 **Active Session Management** - Real-time display of which analysts are working on which findings
+- 📊 **Session Analytics** - Track session duration, analyst workload, and case resolution patterns
+- 🎯 **Quick Navigation** - Direct links from Open Cases to detailed finding views
+- 📈 **Workload Distribution** - Visual indicators of analyst activity and case assignments
+- 🔄 **Real-time Updates** - Automatic refresh of open cases status with existing 60-second cycle
+
+#### **Enhanced Navigation & User Experience**
+- 🧭 **Improved Navigation** - New "Open Cases" button in main dashboard header
+- 🔗 **Seamless Integration** - Smooth navigation between findings dashboard and open cases view
+- 📱 **Consistent Design** - Open Cases page follows same AWS Console-style design standards
+- ⚡ **Performance Optimized** - Efficient API calls and data management for open cases
+
+### 🆕 Version 2.2 Features
+
+#### **Finding ID Resolution & API Improvements**
+- 🔧 **Complete ARN Support** - Fixed finding detail links to work with complete Security Hub ARNs
+- 🌐 **URL Decoding** - Proper handling of URL-encoded finding IDs in navigation
+- 🎯 **Direct API Queries** - Eliminated dependency on "last 100 findings" window for finding details
+- 🔄 **Persistent Links** - Finding detail links now work regardless of finding age (within 90-day retention)
+- ⚡ **Improved Performance** - Direct Security Hub API queries instead of search-based lookups
+
 ### 🆕 Version 2.1 Features
 
 #### **Real-time Session Tracking**
@@ -568,7 +593,8 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 #### **Enhanced API Endpoints**
 - 🔗 **Session Tracking API** - New endpoints for starting and ending finding review sessions
 - 📊 **Enriched Findings Data** - Existing `/findings` endpoint now includes active session information
-- 🔄 **Backward Compatibility** - All existing functionality preserved while adding session features
+- 🏢 **Open Cases API** - New `/open-cases` endpoint for retrieving active analyst sessions
+- � **BEackward Compatibility** - All existing functionality preserved while adding session features
 - 🛡️ **Error Handling** - Graceful degradation when session tracking is unavailable
 
 ### 🆕 Version 2.0 Features
@@ -615,6 +641,8 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 - 🔍 **Advanced filtering with multi-criteria support** (Enhanced in v2.0)
 - 📋 **Professional finding details with comprehensive threat intelligence** (Redesigned in v2.0)
 - 💾 **Professional export functionality with CSV/JSON options** (Enhanced in v2.0)
+- 📊 **Open Cases Dashboard for active session management** (New in v2.3)
+- 🎯 **Direct finding navigation with persistent links** (Fixed in v2.2)
 - ⚡ Optimized performance with CloudFront CDN and virtual scrolling
 - 🎯 Property-based testing for reliability
 - 🎨 **Tier 1 Enterprise Console-Class UI** (New in v2.0)
@@ -627,7 +655,33 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 
 ## 📋 Changelog
 
-### Version 2.2.0 (January 2025) - Session Tracking & Console Error Fixes
+### Version 2.3.0 (January 2025) - Open Cases Dashboard
+
+#### 📊 Open Cases Management System
+- **Dedicated Open Cases Dashboard**: New centralized page for managing active analyst sessions
+  - Accessible via "Open Cases" button in main dashboard header
+  - Real-time display of all findings currently being reviewed by analysts
+  - Professional AWS Console-style interface matching main dashboard design
+
+- **Enhanced Session Visibility**: Comprehensive view of analyst activity
+  - Session duration tracking with real-time updates
+  - Analyst workload distribution and case assignment overview
+  - Quick navigation from open cases to detailed finding views
+  - Visual indicators for session status and analyst activity
+
+- **Improved Navigation & User Experience**: Seamless integration with existing interface
+  - New routing configuration for `/open-cases` endpoint
+  - Consistent design language across all dashboard components
+  - Optimized API calls for efficient open cases data retrieval
+  - Enhanced user workflow for case management
+
+#### 🔧 Infrastructure Enhancements
+- **New API Endpoint**: `/open-cases` for retrieving active sessions
+  - Dedicated service for open cases data management
+  - Integration with existing session tracking infrastructure
+  - Backward compatibility maintained for all existing functionality
+
+### Version 2.2.0 (January 2025) - Finding ID Resolution & Console Error Fixes
 
 #### 🔄 Real-time Session Tracking System
 - **Analyst Session Management**: Track which analysts are currently reviewing specific findings
@@ -765,7 +819,8 @@ cd terraform/modules/s3 && python -m pytest test_s3_security.py -v
 
 After deployment:
 
-- **Application**: `https://aws.sechub.findings.chinicz.com`
+- **Main Application**: `https://aws.sechub.findings.chinicz.com`
+- **Open Cases Dashboard**: `https://aws.sechub.findings.chinicz.com/open-cases`
 - **CloudFront**: `https://{distribution-id}.cloudfront.net`
 - **API Gateway**: `https://{api-id}.execute-api.us-east-1.amazonaws.com/prod`
 
@@ -1014,6 +1069,8 @@ After running `./deploy.sh`, verify the application is working:
 ### Documentation
 - [Authentication Architecture](./AUTHENTICATION.md) - Detailed authentication flow and configuration
 - [Deployment Guide](./DEPLOYMENT.md) - Step-by-step deployment instructions
+- [Open Cases User Guide](./OPEN_CASES_USER_GUIDE.md) - Complete guide for using the Open Cases dashboard
+- [Session Tracking User Guide](./SESSION_TRACKING_USER_GUIDE.md) - Guide for analyst session management
 - [AWS Security Hub Documentation](https://docs.aws.amazon.com/securityhub/)
 - [Angular Material Components](https://material.angular.io/)
 - [Terraform AWS Provider](https://registry.terraform.io/providers/hashicorp/aws/latest/docs)

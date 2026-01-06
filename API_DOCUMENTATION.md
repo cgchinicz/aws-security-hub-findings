@@ -97,7 +97,10 @@ Content-Type: application/json
       "remediation": {...}
       // No activeSession field - no analyst currently reviewing
     }
-  ]
+  ],
+  "totalCount": 367,
+  "timestamp": "2024-12-29T12:45:30Z",
+  "requestId": "req-20241229124530"
 }
 ```
 
@@ -122,7 +125,74 @@ Content-Type: application/json
 - **openedAt**: ISO 8601 timestamp when the session was started
 - **Missing activeSession**: Indicates no analyst is currently reviewing the finding
 
-### 2. Start Session Tracking
+### 2. Get Open Cases
+
+Retrieve all findings that currently have active analyst sessions.
+
+```http
+GET /open-cases
+```
+
+#### Headers
+```http
+Authorization: Bearer {jwt-id-token}
+Content-Type: application/json
+```
+
+#### Response
+
+**Success (200 OK):**
+```json
+{
+  "openCases": [
+    {
+      "id": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+      "title": "S3.13 S3 buckets should have lifecycle configuration",
+      "severity": "HIGH",
+      "status": "NEW",
+      "description": "This control checks whether Amazon S3 buckets have lifecycle configuration.",
+      "complianceStatus": "FAILED",
+      "recordState": "ACTIVE",
+      "workflowState": "NEW",
+      "createdAt": "2024-12-29T08:15:30Z",
+      "updatedAt": "2024-12-29T08:15:30Z",
+      "resources": [...],
+      "remediation": {...},
+      "activeSession": {
+        "analystEmail": "analyst@company.com",
+        "openedAt": "2024-12-29T10:30:00Z",
+        "duration": "02:15:30"  // Human-readable session duration
+      }
+    }
+  ],
+  "totalCount": 5,
+  "timestamp": "2024-12-29T12:45:30Z",
+  "requestId": "req-20241229124530"
+}
+```
+
+**Error Responses:**
+```json
+// Unauthorized (401)
+{
+  "message": "Unauthorized"
+}
+
+// Internal Server Error (500)
+{
+  "statusCode": 500,
+  "error": "Internal server error",
+  "details": "Error retrieving open cases"
+}
+```
+
+#### Open Cases Features
+- **Active Sessions Only**: Returns only findings with current analyst sessions
+- **Session Duration**: Calculated duration since session started
+- **Real-time Data**: Current session information with analyst details
+- **Complete Finding Data**: Full finding information for context
+
+### 3. Start Session Tracking
 
 Start tracking an analyst session for a specific finding.
 
@@ -193,7 +263,7 @@ Content-Type: application/json
 }
 ```
 
-### 3. End Session Tracking
+### 4. End Session Tracking
 
 End an analyst session and record resolution information.
 
@@ -496,6 +566,18 @@ curl -X POST \
 ```
 
 ## Changelog
+
+### Version 2.3.0 (January 2025)
+- Added Open Cases endpoint (`/open-cases`) for active session management
+- Enhanced session tracking with duration calculations
+- Improved navigation and user experience with dedicated Open Cases dashboard
+- Added comprehensive session analytics and workload distribution features
+
+### Version 2.2.0 (January 2025)
+- Fixed finding ID resolution for complete Security Hub ARNs
+- Added URL decoding for proper finding ID handling
+- Eliminated dependency on "last 100 findings" window for finding details
+- Improved API performance with direct Security Hub queries
 
 ### Version 2.1.0 (January 2025)
 - Added session tracking endpoints (`/session/start`, `/session/end`)
