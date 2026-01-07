@@ -1,0 +1,6 @@
+git status                  # Verify the current status
+git checkout main           # Switch to the main branch
+git pull origin main        # Pull the latest changes from main (just to be safe)
+git merge new-features      # Merge the new-features branch into main
+git push origin main        # Push the updated main branch to the remote repository
+git status                  # Verify the current status
