@@ -24,6 +24,25 @@ Authorization: Bearer {jwt-id-token}
 - **Audience**: Cognito Client ID (`4a2vb2k79v0niig5o1vj6vev00`)
 - **Required Claims**: `email`, `sub`, `token_use: "id"`
 
+## Endpoints Summary
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/findings` | Retrieve all Security Hub findings |
+| PUT | `/findings` | Update workflow status for a finding |
+| OPTIONS | `/findings` | CORS preflight |
+| GET | `/findings/{findingId}/details` | Get specific finding by ID |
+| GET | `/findings/{findingId}/session/status` | Check session status for a finding |
+| POST | `/findings/{findingId}/session/start` | Start analyst session |
+| POST | `/findings/{findingId}/session/end` | End analyst session |
+| GET | `/open-cases` | Get all workflow tracker records |
+| OPTIONS | `/open-cases` | CORS preflight |
+| GET | `/{proxy+}` | Proxy route (handled by Lambda) |
+| POST | `/{proxy+}` | Proxy route (handled by Lambda) |
+| OPTIONS | `/{proxy+}` | CORS preflight for proxy routes |
+
+---
+
 ## Endpoints
 
 ### 1. Get Security Hub Findings
@@ -127,7 +146,7 @@ Content-Type: application/json
 
 ### 2. Get Open Cases
 
-Retrieve all findings that currently have active analyst sessions.
+Retrieve all workflow tracker records (active and resolved sessions).
 
 ```http
 GET /open-cases
@@ -144,28 +163,25 @@ Content-Type: application/json
 **Success (200 OK):**
 ```json
 {
-  "openCases": [
+  "cases": [
     {
-      "id": "f64d5ee8-6f7a-48e8-9b59-12a750361",
-      "title": "S3.13 S3 buckets should have lifecycle configuration",
-      "severity": "HIGH",
-      "status": "NEW",
-      "description": "This control checks whether Amazon S3 buckets have lifecycle configuration.",
-      "complianceStatus": "FAILED",
-      "recordState": "ACTIVE",
-      "workflowState": "NEW",
-      "createdAt": "2024-12-29T08:15:30Z",
-      "updatedAt": "2024-12-29T08:15:30Z",
-      "resources": [...],
-      "remediation": {...},
-      "activeSession": {
-        "analystEmail": "analyst@company.com",
-        "openedAt": "2024-12-29T10:30:00Z",
-        "duration": "02:15:30"  // Human-readable session duration
-      }
+      "finding_id": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+      "opener_email": "analyst@company.com",
+      "open_timestamp": "2024-12-29T10:30:00Z",
+      "resolver_email": "",
+      "resolution_timestamp": "",
+      "ttl": 1735689000
+    },
+    {
+      "finding_id": "another-finding-id",
+      "opener_email": "analyst2@company.com",
+      "open_timestamp": "2024-12-29T09:15:00Z",
+      "resolver_email": "analyst2@company.com",
+      "resolution_timestamp": "2024-12-29T11:00:00Z",
+      "ttl": 1735689000
     }
   ],
-  "totalCount": 5,
+  "count": 2,
   "timestamp": "2024-12-29T12:45:30Z",
   "requestId": "req-20241229124530"
 }
@@ -180,17 +196,16 @@ Content-Type: application/json
 
 // Internal Server Error (500)
 {
-  "statusCode": 500,
-  "error": "Internal server error",
-  "details": "Error retrieving open cases"
+  "error": "Internal Server Error",
+  "message": "Failed to fetch open cases: {error details}"
 }
 ```
 
 #### Open Cases Features
-- **Active Sessions Only**: Returns only findings with current analyst sessions
-- **Session Duration**: Calculated duration since session started
-- **Real-time Data**: Current session information with analyst details
-- **Complete Finding Data**: Full finding information for context
+- **All Records**: Returns all DynamoDB workflow tracker records
+- **Session Status**: Records without `resolver_email` are active sessions
+- **Audit Trail**: Resolved sessions include resolver and resolution timestamp
+- **TTL**: Records have automatic cleanup via DynamoDB TTL
 
 ### 3. Start Session Tracking
 
@@ -334,6 +349,229 @@ Content-Type: application/json
   "error": "Failed to update session record"
 }
 ```
+
+### 5. Update Workflow Status
+
+Update the workflow status for a specific finding.
+
+```http
+PUT /findings
+```
+
+#### Headers
+```http
+Authorization: Bearer {jwt-id-token}
+Content-Type: application/json
+```
+
+#### Request Body
+```json
+{
+  "findingId": "arn:aws:securityhub:us-east-1:123456789012:subscription/aws-foundational-security-best-practices/v/1.0.0/S3.13/finding/f64d5ee8-6f7a-48e8-9b59-12a750361",
+  "workflowStatus": "RESOLVED",
+  "resolverEmail": "analyst@company.com"
+}
+```
+
+#### Request Body Fields
+- **findingId**: The full Security Hub finding ARN or extracted ID
+- **workflowStatus**: New workflow status (`"NEW"`, `"NOTIFIED"`, `"RESOLVED"`, `"SUPPRESSED"`)
+- **resolverEmail**: (Optional) Email of analyst resolving the finding
+
+#### Response
+
+**Success (200 OK):**
+```json
+{
+  "success": true,
+  "message": "Workflow status updated successfully",
+  "findingId": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+  "workflowStatus": "RESOLVED"
+}
+```
+
+**Error Responses:**
+```json
+// Bad Request (400)
+{
+  "statusCode": 400,
+  "error": "Bad Request",
+  "message": "findingId is required in request body"
+}
+
+// Bad Request (400)
+{
+  "statusCode": 400,
+  "error": "Bad Request",
+  "message": "workflowStatus is required in request body"
+}
+```
+
+### 6. Get Finding Details
+
+Retrieve details for a specific finding by ID.
+
+```http
+GET /findings/{findingId}/details
+```
+
+#### Path Parameters
+- **findingId**: The Security Hub finding ID (URL-encoded if contains special characters)
+
+#### Headers
+```http
+Authorization: Bearer {jwt-id-token}
+Content-Type: application/json
+```
+
+#### Response
+
+**Success (200 OK):**
+```json
+{
+  "finding": {
+    "id": "f64d5ee8-6f7a-48e8-9b59-12a750361",
+    "title": "S3.13 S3 buckets should have lifecycle configuration",
+    "severity": "HIGH",
+    "status": "NEW",
+    "description": "This control checks whether Amazon S3 buckets have lifecycle configuration.",
+    "complianceStatus": "FAILED",
+    "recordState": "ACTIVE",
+    "workflowState": "NEW",
+    "createdAt": "2024-12-29T08:15:30Z",
+    "updatedAt": "2024-12-29T08:15:30Z",
+    "resources": [...],
+    "remediation": {...},
+    "activeSession": {
+      "analystEmail": "analyst@company.com",
+      "openedAt": "2024-12-29T10:30:00Z"
+    }
+  },
+  "found": true,
+  "timestamp": "2024-12-29T12:45:30Z",
+  "requestId": "req-20241229124530"
+}
+```
+
+**Error Responses:**
+```json
+// Not Found (404)
+{
+  "finding": null,
+  "found": false,
+  "message": "Finding not found",
+  "timestamp": "2024-12-29T12:45:30Z",
+  "requestId": "req-20241229124530"
+}
+
+// Bad Request (400)
+{
+  "error": "Bad Request",
+  "message": "Invalid path format"
+}
+```
+
+### 7. Get Session Status
+
+Check the session status for a specific finding.
+
+```http
+GET /findings/{findingId}/session/status
+```
+
+#### Path Parameters
+- **findingId**: The Security Hub finding ID
+
+#### Headers
+```http
+Authorization: Bearer {jwt-id-token}
+Content-Type: application/json
+```
+
+#### Response
+
+**Success - Active Session (200 OK):**
+```json
+{
+  "hasActiveSession": true,
+  "sessionExists": true,
+  "openerEmail": "analyst@company.com",
+  "openTimestamp": "2024-12-29T10:30:00Z",
+  "resolverEmail": "",
+  "resolutionTimestamp": "",
+  "findingId": "f64d5ee8-6f7a-48e8-9b59-12a750361"
+}
+```
+
+**Success - Resolved Session (200 OK):**
+```json
+{
+  "hasActiveSession": false,
+  "sessionExists": true,
+  "openerEmail": "analyst@company.com",
+  "openTimestamp": "2024-12-29T10:30:00Z",
+  "resolverEmail": "analyst@company.com",
+  "resolutionTimestamp": "2024-12-29T11:45:00Z",
+  "findingId": "f64d5ee8-6f7a-48e8-9b59-12a750361"
+}
+```
+
+**Success - No Session (200 OK):**
+```json
+{
+  "hasActiveSession": false,
+  "sessionExists": false,
+  "findingId": "f64d5ee8-6f7a-48e8-9b59-12a750361"
+}
+```
+
+**Error Responses:**
+```json
+// Bad Request (400)
+{
+  "error": "Bad Request",
+  "message": "Invalid path format"
+}
+
+// Internal Server Error (500)
+{
+  "error": "Internal Server Error",
+  "message": "Failed to check session status"
+}
+```
+
+### 8. CORS Preflight (OPTIONS)
+
+Handle CORS preflight requests for all endpoints.
+
+```http
+OPTIONS /findings
+OPTIONS /open-cases
+OPTIONS /{proxy+}
+```
+
+#### Response
+
+**Success (200 OK):**
+```
+Headers:
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Headers: Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,Accept,Origin,Referer
+Access-Control-Allow-Methods: GET,PUT,POST,OPTIONS,DELETE
+Access-Control-Allow-Credentials: false
+```
+
+### 9. Proxy Routes
+
+Catch-all proxy routes that forward requests to the Lambda function.
+
+```http
+GET /{proxy+}
+POST /{proxy+}
+OPTIONS /{proxy+}
+```
+
+These routes handle any paths not explicitly defined, allowing the Lambda function to process custom routes dynamically.
 
 ## Data Models
 
