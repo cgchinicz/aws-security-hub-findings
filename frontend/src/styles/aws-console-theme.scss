@@ -337,3 +337,183 @@
     padding: var(--spacing-sm);
   }
 }
+
+// Enhanced Material Design Overrides for Open Cases Page
+// Form Fields
+.mat-mdc-form-field {
+  .mat-mdc-text-field-wrapper {
+    background-color: var(--aws-surface) !important;
+  }
+  
+  .mat-mdc-form-field-outline {
+    color: var(--aws-border) !important;
+  }
+  
+  .mat-mdc-form-field-outline-thick {
+    color: var(--aws-accent) !important;
+  }
+  
+  .mat-mdc-floating-label {
+    color: var(--aws-text-secondary) !important;
+  }
+  
+  &.mat-focused .mat-mdc-floating-label {
+    color: var(--aws-accent) !important;
+  }
+}
+
+// Enhanced Chips
+.mat-mdc-chip-set {
+  .mat-mdc-chip {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    border-radius: var(--border-radius-md) !important;
+    
+    .mat-mdc-chip-avatar {
+      color: inherit !important;
+    }
+  }
+}
+
+// Enhanced Select
+.mat-mdc-select {
+  .mat-mdc-select-value {
+    color: var(--aws-text-primary) !important;
+  }
+  
+  .mat-mdc-select-arrow {
+    color: var(--aws-text-secondary) !important;
+  }
+}
+
+.mat-mdc-select-panel {
+  background-color: var(--aws-surface) !important;
+  border: 1px solid var(--aws-border) !important;
+  border-radius: var(--border-radius-md) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+.mat-mdc-option {
+  color: var(--aws-text-primary) !important;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  
+  &:hover {
+    background-color: var(--aws-hover) !important;
+  }
+  
+  &.mat-mdc-option-active {
+    background-color: var(--aws-selected) !important;
+    color: var(--aws-accent) !important;
+  }
+}
+
+// Enhanced Menu
+.mat-mdc-menu-panel {
+  background-color: var(--aws-surface) !important;
+  border: 1px solid var(--aws-border) !important;
+  border-radius: var(--border-radius-md) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+.mat-mdc-menu-item {
+  color: var(--aws-text-primary) !important;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  font-size: 13px !important;
+  
+  &:hover {
+    background-color: var(--aws-hover) !important;
+  }
+  
+  .mat-icon {
+    color: var(--aws-text-secondary) !important;
+    margin-right: var(--spacing-sm) !important;
+  }
+}
+
+// Enhanced Badge
+.mat-badge-content {
+  background-color: var(--aws-accent) !important;
+  color: white !important;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+}
+
+// Enhanced Input
+.mat-mdc-input-element {
+  color: var(--aws-text-primary) !important;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  
+  &::placeholder {
+    color: var(--aws-text-disabled) !important;
+  }
+}
+
+// Enhanced Stroked Button
+.mat-mdc-outlined-button {
+  border-color: var(--aws-border) !important;
+  color: var(--aws-text-primary) !important;
+  
+  &:hover {
+    background-color: var(--aws-hover) !important;
+    border-color: var(--aws-accent) !important;
+  }
+}
+
+// Professional Loading States
+.loading-shimmer {
+  background: linear-gradient(90deg, 
+    var(--aws-background) 25%, 
+    var(--aws-hover) 50%, 
+    var(--aws-background) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+// Enhanced Tooltips
+.mat-mdc-tooltip {
+  background-color: var(--aws-primary) !important;
+  color: white !important;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
+  font-size: 12px !important;
+  border-radius: var(--border-radius-sm) !important;
+}
+
+// Professional Focus States
+.mat-mdc-form-field.mat-focused {
+  .mat-mdc-form-field-outline-thick {
+    color: var(--aws-accent) !important;
+  }
+}
+
+// Enhanced Scrollbars for Material Components
+.mat-mdc-select-panel::-webkit-scrollbar,
+.mat-mdc-menu-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.mat-mdc-select-panel::-webkit-scrollbar-track,
+.mat-mdc-menu-panel::-webkit-scrollbar-track {
+  background: var(--aws-background);
+}
+
+.mat-mdc-select-panel::-webkit-scrollbar-thumb,
+.mat-mdc-menu-panel::-webkit-scrollbar-thumb {
+  background: var(--aws-border);
+  border-radius: 3px;
+}
+
+.mat-mdc-select-panel::-webkit-scrollbar-thumb:hover,
+.mat-mdc-menu-panel::-webkit-scrollbar-thumb:hover {
+  background: var(--aws-text-disabled);
+}
