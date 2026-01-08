@@ -55,9 +55,9 @@ build_frontend() {
     print_status "Building Angular frontend with embedded Cognito configuration..."
     
     # Set Cognito environment variables for build
-    export COGNITO_CLIENT_ID="4a2vb2k79v0niig5o1vj6vev00"
-    export COGNITO_CLIENT_SECRET="pi2fdoi95ffdft42b6n6nqbvv0v7mv3mjluo40996b18oac4lu6p"
-    export COGNITO_USER_POOL_ID="us-east-1_4QCl4RqHO"
+    export COGNITO_CLIENT_ID="<value>"
+    export COGNITO_CLIENT_SECRET="<value>"
+    export COGNITO_USER_POOL_ID="<value>"
     
     print_status "Using embedded Cognito configuration:"
     print_status "  Client ID: $COGNITO_CLIENT_ID"
