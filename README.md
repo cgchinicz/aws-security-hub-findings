@@ -50,7 +50,7 @@ A comprehensive web interface for SOC agents to view AWS Security Hub findings w
 
 ## Application Architecture on AWS
 
-![App Architecture](/docs/architecture_v3.jpg)
+![App Architecture](docs/architecture_v3.jpg)
 
 ## 📁 Project Structure
 
