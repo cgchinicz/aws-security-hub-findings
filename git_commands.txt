@@ -4,3 +4,11 @@ git pull origin main        # Pull the latest changes from main (just to be safe
 git merge new-features      # Merge the new-features branch into main
 git push origin main        # Push the updated main branch to the remote repository
 git status                  # Verify the current status
+
+Option 3: Import as a new public repo (what you want)
+
+Go to https://github.com/new/import
+Enter your private repo URL: https://github.com/cgchinicz/sec-hub-findings
+Give it a new name (e.g., sec-hub-findings-public)
+Set visibility to Public
+Click "Begin import"

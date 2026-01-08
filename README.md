@@ -48,6 +48,10 @@ A comprehensive web interface for SOC agents to view AWS Security Hub findings w
 - **Security**: Zero vulnerabilities with embedded authentication configuration
 - **UI/UX**: Tier 1 Enterprise Console-Class interface matching AWS Console standards
 
+## Application Architecture on AWS
+
+![App Architecture](doc/architecture_v3.jpg)
+
 ## 📁 Project Structure
 
 ```
