@@ -80,12 +80,12 @@ sequenceDiagram
 export const environment = {
   production: false,
   cognito: {
-    clientId: process.env['COGNITO_CLIENT_ID'] || '4a2vb2k79v0niig5o1vj6vev00',
-    clientSecret: process.env['COGNITO_CLIENT_SECRET'] || 'pi2fdoi95ffdft42b6n6nqbvv0v7mv3mjluo40996b18oac4lu6p',
-    userPoolId: process.env['COGNITO_USER_POOL_ID'] || 'us-east-1_4QCl4RqHO',
-    domain: 'https://us-east-14qcl4rqho.auth.us-east-1.amazoncognito.com'
+    clientId: process.env['COGNITO_CLIENT_ID'] || '<value>',
+    clientSecret: process.env['COGNITO_CLIENT_SECRET'] || '<value>',
+    userPoolId: process.env['COGNITO_USER_POOL_ID'] || '<value>',
+    domain: 'https://us-east-<value>.auth.us-east-1.amazoncognito.com'
   },
-  apiUrl: 'https://rshuboi4oh.execute-api.us-east-1.amazonaws.com/prod'
+  apiUrl: 'https://<value>.execute-api.us-east-1.amazonaws.com/prod'
 };
 ```
 
@@ -158,9 +158,9 @@ export class AuthService {
 #### Environment Variable Injection
 ```bash
 # Build script integration
-export COGNITO_CLIENT_ID="4a2vb2k79v0niig5o1vj6vev00"
-export COGNITO_CLIENT_SECRET="pi2fdoi95ffdft42b6n6nqbvv0v7mv3mjluo40996b18oac4lu6p"
-export COGNITO_USER_POOL_ID="us-east-1_4QCl4RqHO"
+export COGNITO_CLIENT_ID="<value>"
+export COGNITO_CLIENT_SECRET="<value>"
+export COGNITO_USER_POOL_ID="<value>"
 
 npm run build:prod
 ```
